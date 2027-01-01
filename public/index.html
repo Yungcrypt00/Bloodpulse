@@ -297,6 +297,25 @@ img,svg,pre{max-width:100%}
  .stats{gap:6px}.stat{padding:8px 4px}
 }
 </style>
+<style id="contrast-fix">
+/* Contrast fix: detail panel and alert headers were dark-on-dark after cream redesign */
+#detailBox{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line)!important}
+#detailBox h4{color:var(--ink)!important}
+#detailBox h4 i{color:var(--red)!important}
+#detailBox p,#detailBox .row2,#detailBox b,#detailBox strong{color:var(--ink)!important}
+#detailBox .row2{border-bottom:1px solid var(--line)!important}
+#detailBox .mono,#detailBox pre{color:#54463c!important}
+#detailBox a{color:#8a1a12!important;text-decoration:underline}
+.ahead.buy{background:#dcefe0!important;color:#0f4d24!important}
+.ahead.sell{background:#f6dedb!important;color:#7a130d!important}
+.ahead span{opacity:1!important;color:inherit!important}
+.buycol .aamt{color:#14632c!important}
+.sellcol .aamt{color:#8a1a12!important}
+.arow .atime,.aempty{color:#54463c!important}
+.arow a{color:#8a1a12!important;text-decoration:underline}
+.arow .aflag{color:#7a4a00!important}
+.alertgrid{background:#fffaf0!important}
+</style>
 </head><body><a class="skip" href="#list">Skip to coins</a>
 <header>
 <div class="hrow"><div class="logo" aria-hidden="true"><i class="fa-solid fa-droplet"></i></div><div><h1>Blood<span>Pulse</span></h1><div class="tag">Live memecoin pulse, read from the block itself</div></div>
