@@ -104,27 +104,60 @@ function badges(c){let b='';
  if(c.devMoves)b+='<span class="badge dev">dev move</span>';
  if(c.bundles)b+='<span class="badge hot">bundle</span>';
  return b}
+// Rows are reused per mint and only text updates on each live push. Rebuilding
+// innerHTML every few seconds restarted slow IPFS pfp loads before they finished,
+// so images never appeared on the phone. The <img> node now survives re-renders.
+const rowCache=new Map();
+function fallbackAvatar(c){
+ let h=0;for(const ch of c.mint)h=(h*31+ch.charCodeAt(0))>>>0;
+ const hue=h%360,hue2=(hue+70)%360;
+ const letter=((c.symbol||c.name||c.mint||'B').replace(/[^A-Za-z0-9]/g,'')[0]||'B').toUpperCase();
+ const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='108' height='108'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='hsl(${hue},75%,42%)'/><stop offset='1' stop-color='hsl(${hue2},80%,26%)'/></linearGradient></defs><rect width='108' height='108' fill='url(#g)'/><circle cx='82' cy='24' r='26' fill='rgba(255,255,255,.16)'/><text x='54' y='72' font-family='Arial,sans-serif' font-size='52' font-weight='900' fill='#fff' text-anchor='middle'>${letter}</text></svg>`;
+ return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg);
+}
+function rowFor(c){
+ let r=rowCache.get(c.mint);
+ if(r)return r;
+ const el=document.createElement('div');el.className='row';
+ el.innerHTML=`<img class="img" alt="" referrerpolicy="no-referrer" decoding="async">
+ <div class="mid"><div class="name"><span class="nm"></span><span class="bd"></span></div><div class="sub2"></div></div>
+ <div class="right"></div>`;
+ el.onclick=()=>openCoin(c.mint);
+ r={el,img:el.querySelector('img'),nm:el.querySelector('.nm'),bd:el.querySelector('.bd'),
+    sub:el.querySelector('.sub2'),right:el.querySelector('.right'),src:'',failed:new Set()};
+ r.img.onerror=()=>{r.failed.add(r.src);r.src=fallbackAvatar(coins.find(x=>x.mint===c.mint)||c);r.img.src=r.src};
+ rowCache.set(c.mint,r);return r;
+}
 function render(){
  const list=sorted();
  $('coinCount').textContent=coins.length?coins.length+' coins this session':'';
- $('list').innerHTML=list.length?list.map(c=>{
-  const pct=c.pct,up=pct!=null&&pct>=0;
-  return `<div class="row" onclick="openCoin('${c.mint}')">
-  ${c.image?`<img class="img" src="${esc(c.image)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=ph>${esc((c.symbol||c.name||'?')[0].toUpperCase())}</div>'">`:`<div class="ph">${esc((c.symbol||c.name||'?')[0].toUpperCase())}</div>`}
-  <div class="mid"><div class="name">${esc(c.name||short(c.mint))} ${badges(c)}</div>
-  <div class="sub2"><span class="tick">${c.symbol?'$'+esc(c.symbol):short(c.mint)}</span><span>🌱 ${age(c)}</span>
+ const box=$('list');
+ if(!list.length){box.innerHTML=`<div class="empty">${tab==='watch'?'Nothing watched yet. Add a wallet or mint below.':'No coins in this view yet. Feed is live, waiting.'}</div>`;return}
+ if(box.querySelector('.empty'))box.innerHTML='';
+ const keep=new Set(list.map(c=>c.mint));
+ for(const child of[...box.children])if(!keep.has(child.dataset.mint))child.remove();
+ for(const c of list){
+  const r=rowFor(c);r.el.dataset.mint=c.mint;
+  const want=c.image&&!r.failed.has(c.image)?c.image:fallbackAvatar(c);
+  if(r.src!==want){r.src=want;r.img.src=want}
+  r.nm.textContent=c.name||short(c.mint);
+  r.bd.innerHTML=badges(c);
+  r.sub.innerHTML=`<span class="tick">${c.symbol?'$'+esc(c.symbol):short(c.mint)}</span><span>🌱 ${age(c)}</span>
   <span>vol <b>${c.volSol.toFixed(1)} SOL</b></span><span>txns <b>${c.txns}</b> <span style="color:var(--grn)">${c.buys}B</span>/<span style="color:#ff6b85">${c.sells}S</span></span>
   <span>makers <b>${c.makers}</b></span>${c.holders!=null?`<span>holders <b>${c.holders}</b></span>`:''}
-  <span style="color:${c.netSol>=0?'var(--grn)':'#ff6b85'}">net ${c.netSol>=0?'+':''}${c.netSol.toFixed(1)} SOL</span></div></div>
-  <div class="right"><div class="mcap">${fmtUsd(c.mcap)}</div>
-  <span class="pct ${pct==null?'':up?'up':'dn'}">${pct==null?'—':(up?'▲ ':'▼ ')+Math.abs(pct).toFixed(1)+'%'}</span>${spark(c.mcapHist,up)}</div></div>`}).join('')
- :`<div class="empty">${tab==='watch'?'Nothing watched yet. Add a wallet or mint below.':'No coins in this view yet. Feed is live, waiting.'}</div>`;
+  <span style="color:${c.netSol>=0?'var(--grn)':'#ff6b85'}">net ${c.netSol>=0?'+':''}${c.netSol.toFixed(1)} SOL</span>`;
+  const pct=c.pct,up=pct!=null&&pct>=0;
+  r.right.innerHTML=`<div class="mcap">${fmtUsd(c.mcap)}</div>
+  <span class="pct ${pct==null?'':up?'up':'dn'}">${pct==null?'—':(up?'▲ ':'▼ ')+Math.abs(pct).toFixed(1)+'%'}</span>${spark(c.mcapHist,up)}`;
+  box.appendChild(r.el); // moves node into order without recreating the img
+ }
+ if(rowCache.size>400)for(const k of[...rowCache.keys()].slice(0,150))if(!keep.has(k))rowCache.delete(k);
 }
 window.openCoin=mint=>{sel=coins.find(c=>c.mint===mint);if(!sel)return;const c=sel;
  const mine=alerts.filter(a=>a.mint===mint).slice(0,12);
  $('drawerBody').innerHTML=`
  <div style="display:flex;gap:12px;align-items:center">
- ${c.image?`<img class="img" src="${esc(c.image)}" alt="">`:`<div class="ph">${esc((c.symbol||c.name||'?')[0].toUpperCase())}</div>`}
+ <img class="img" src="${esc(c.image||fallbackAvatar(c))}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=fallbackAvatar(sel)">
  <div style="flex:1;min-width:0"><div class="name">${esc(c.name||short(c.mint))} ${badges(c)}</div>
  <div class="sub2"><span class="tick">${c.symbol?'$'+esc(c.symbol):''}</span><span>🌱 ${age(c)}</span><span>${fmtUsd(c.mcap)} mcap</span>
  <span>${c.pct==null?'':(c.pct>=0?'▲ ':'▼ ')+Math.abs(c.pct).toFixed(1)+'% since first seen'}</span></div></div>
