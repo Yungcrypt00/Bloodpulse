@@ -1,15 +1,17 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23e0113a'/%3E%3Cpath d='M32 8c7 11 15 19.6 15 28a15 15 0 1 1-30 0c0-8.4 8-17 15-28z' fill='%23ffffff'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
 <title>BloodPulse - live memecoin pulse from the block</title>
 <style>
 :root{--bg:#070308;--panel:#120810;--line:#2c1220;--txt:#f8eef1;--mut:#b98f9c;--red:#ff2e4d;--grn:#2eff7a;--amb:#ffb02e;--blu:#4dc3ff;--pur:#c99aff}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(800px 380px at 85% -100px,#42091a 0,var(--bg) 55%);color:var(--txt);font-family:system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
 header{position:sticky;top:0;z-index:6;backdrop-filter:blur(12px);background:rgba(7,3,8,.86);border-bottom:1px solid var(--line);padding:calc(12px + env(safe-area-inset-top)) 16px 10px}
 .hrow{display:flex;align-items:center;gap:12px;max-width:980px;margin:auto}
-.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#ff2e4d,#7a0a22);display:grid;place-items:center;font-size:21px;flex:0 0 auto;box-shadow:0 0 22px rgba(255,46,77,.45)}
+.logo{color:#fff;width:42px;height:42px;border-radius:13px;background:linear-gradient(140deg,#ff5c7a 0%,#ff2e4d 45%,#c40e33 100%);border:1px solid rgba(255,180,195,.65);display:grid;place-items:center;font-size:21px;flex:0 0 auto;box-shadow:0 0 0 3px rgba(255,46,77,.18),0 8px 24px rgba(255,46,77,.55),inset 0 1px 0 rgba(255,255,255,.45)}.logo i{filter:drop-shadow(0 1px 3px rgba(90,0,18,.65))}
 h1{margin:0;font-size:23px;letter-spacing:-.5px;line-height:1}h1 span{color:var(--red)}
 .tag{color:var(--mut);font-size:12px;margin-top:3px}
 .live{margin-left:auto;text-align:right;font-size:11px;color:var(--mut);line-height:1.5}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--grn);margin-right:5px;animation:p 1.6s infinite}
+.dot{color:var(--grn);font-size:7px;margin-right:5px;vertical-align:2px;animation:p 1.6s infinite}.tab i{margin-right:7px;font-size:12px}button i{margin-right:7px}.badge i{margin-right:4px;font-size:9px}.sub2 i{margin-right:3px;color:var(--mut)}.pct i{margin-right:3px;font-size:10px}#detailBox h4 i{color:var(--red);margin-right:8px}.launchline i{margin-right:2px}.ahead i{margin-right:6px}.arow a i{font-size:9px;margin-left:3px}.wopt .wicon{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#2a0e16;color:#ff8fa3;flex:0 0 auto}.card h3 i{color:var(--red);margin-right:8px}footer i{color:var(--grn);margin-right:6px}#walletBtn .wdot{color:var(--grn);font-size:7px;margin-right:6px;vertical-align:2px}
 @keyframes p{50%{opacity:.3}}
 nav.tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;max-width:980px;margin:12px auto 2px;padding-bottom:2px}
 nav.tabs::-webkit-scrollbar{display:none}
@@ -93,19 +95,19 @@ a.wopt{text-decoration:none;box-sizing:border-box}
 .watchrow button{padding:5px 10px;min-height:30px;font-size:12px}
 </style></head><body>
 <header>
-<div class="hrow"><div class="logo">🩸</div><div><h1>Blood<span>Pulse</span></h1><div class="tag">Live memecoin pulse, read from the block itself</div></div>
-<div class="walletright"><div class="live"><span class="dot"></span><span id="liveTxt">connecting</span><br><span id="coinCount"></span></div>
-<button id="walletBtn" onclick="openWallet()">Connect wallet</button></div></div>
+<div class="hrow"><div class="logo" aria-hidden="true"><i class="fa-solid fa-droplet"></i></div><div><h1>Blood<span>Pulse</span></h1><div class="tag">Live memecoin pulse, read from the block itself</div></div>
+<div class="walletright"><div class="live"><i class="fa-solid fa-circle dot" aria-hidden="true"></i><span id="liveTxt">connecting</span><br><span id="coinCount"></span></div>
+<button id="walletBtn" onclick="openWallet()"><i class="fa-solid fa-wallet" aria-hidden="true"></i>Connect wallet</button></div></div>
 <nav class="tabs" id="tabs"></nav>
 </header>
 <main>
 <div class="cols"><span>Coin · session flow · $5K+ mcap only</span><span>Market cap · since first seen</span></div>
 <div id="list"><div class="empty">Listening to Blood Client live block feed…<br>Only coins above $5K market cap appear.</div></div>
-<div class="card" id="watchCard"><h3>Watchlist</h3><div class="sub" id="watchSub">Add a wallet or mint. Its trades surface here and in alerts. Connect your wallet and this list is saved for that wallet on this device.</div>
-<input id="watchInput" placeholder="Wallet or mint address" autocomplete="off"><button id="watchBtn" style="width:100%">Watch</button>
+<div class="card" id="watchCard"><h3><i class="fa-solid fa-eye" aria-hidden="true"></i>Watchlist</h3><div class="sub" id="watchSub">Add a wallet or mint. Its trades surface here and in alerts. Connect your wallet and this list is saved for that wallet on this device.</div>
+<input id="watchInput" placeholder="Wallet or mint address" autocomplete="off"><button id="watchBtn" style="width:100%"><i class="fa-solid fa-plus" aria-hidden="true"></i>Watch</button>
 <div id="watchList"></div>
 <label class="sub">Whale threshold (SOL)<input id="whale" type="number" value="5" min="0.1" step="0.5"></label></div>
-<footer>Alerts only: no trading, no custody.</footer>
+<footer><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>Alerts only: no trading, no custody.</footer>
 </main>
 <div id="drawer"><div class="grab"></div><div id="drawerBody"></div></div>
 <div id="walletModal" onclick="if(event.target===this)closeWallet()"><div class="wsheet"><div class="grab"></div><div id="walletBody"></div></div></div>
@@ -114,8 +116,8 @@ let coins=[],alerts=[],watch=[],tab='pulse',sel=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const short=s=>s?s.slice(0,6)+'…'+s.slice(-4):'unknown';
-const tabs=[['pulse','Pulse'],['fresh','Fresh launches'],['movers','Movers'],['whales','Whales'],['dev','Dev watch'],['watch','Watchlist']];
-$('tabs').innerHTML=tabs.map(([k,l])=>`<button class="tab ${k===tab?'on':''}" data-t="${k}">${l}</button>`).join('');
+const tabs=[['pulse','Pulse','fa-heart-pulse'],['fresh','Fresh launches','fa-rocket'],['movers','Movers','fa-arrow-trend-up'],['whales','Whales','fa-wallet'],['dev','Dev watch','fa-code'],['watch','Watchlist','fa-eye']];
+$('tabs').innerHTML=tabs.map(([k,l,ic])=>`<button class="tab ${k===tab?'on':''}" data-t="${k}"><i class="fa-solid ${ic}" aria-hidden="true"></i>${l}</button>`).join('');
 $('tabs').onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));render()}};
 // ---- Wallet connect (read-only) ----
 // BloodPulse only ever asks a wallet who you are. It never asks you to sign
@@ -139,7 +141,7 @@ function renderWatchList(){
   ?`Saved for your wallet ${short(wallet.address)} on this device. Add a wallet or mint and its trades surface here and in alerts.`
   :'Add a wallet or mint. Its trades surface here and in alerts. Connect your wallet and this list is saved for that wallet on this device.';
  box.innerHTML=watch.length?watch.map(w=>`<div class="watchrow"><span class="mono">${short(w)}${w===wallet.address?' · you':''}</span>
-  <button class="ghost" onclick="removeWatch('${w}')">Remove</button></div>`).join('')
+  <button class="ghost" onclick="removeWatch('${w}')"><i class="fa-solid fa-trash-can" aria-hidden="true"></i>Remove</button></div>`).join('')
   :'<div class="sub" style="margin-top:8px">Nothing watched yet.</div>';
 }
 window.removeWatch=addr=>{watch=watch.filter(w=>w!==addr);saveWatch();renderWatchList();render()};
@@ -168,7 +170,7 @@ function setWallet(address,name,kind,ref){
  if(wallet.off){try{wallet.off()}catch{}wallet.off=null}
  wallet={address,name,kind,ref,off:null};
  const btn=$('walletBtn');
- if(address){btn.innerHTML=`<span class="wdot"></span>${short(address)}`;btn.classList.add('connected');
+ if(address){btn.innerHTML=`<i class="fa-solid fa-circle wdot" aria-hidden="true"></i>${short(address)}`;btn.classList.add('connected');
   lsSet('bloodpulse:wallet',{name,address});
   // First connect seeds your own wallet into your watchlist so your trades
   // surface. Removing it later is respected (seeded flag).
@@ -177,7 +179,7 @@ function setWallet(address,name,kind,ref){
   if(!lsGet(seedKey,false)){lsSet(seedKey,true);
    if(!watch.includes(address)){watch.push(address);saveWatch()}}
   renderWatchList();syncWatchToServer();
- }else{btn.textContent='Connect wallet';btn.classList.remove('connected');
+ }else{btn.innerHTML='<i class="fa-solid fa-wallet" aria-hidden="true"></i>Connect wallet';btn.classList.remove('connected');
   lsSet('bloodpulse:wallet',null);loadWatch()}
  render();
 }
@@ -232,30 +234,30 @@ const browseLink=base=>base+encodeURIComponent(location.href)+'?ref='+encodeURIC
 function renderWalletSheet(err=''){
  const body=$('walletBody');
  if(wallet.address){
-  body.innerHTML=`<h3>Your wallet</h3>
+  body.innerHTML=`<h3><i class="fa-solid fa-wallet" aria-hidden="true" style="color:var(--red);margin-right:8px"></i>Your wallet</h3>
   <div class="wnote">Connected with ${esc(wallet.name||'your wallet')}. Read-only: BloodPulse never asks you to sign or send anything.</div>
   <div class="mono">${esc(wallet.address)}</div>
   <div class="wnote">Your watchlist (${watch.length} watched) is saved for this wallet on this device, so it is here when you come back.</div>
   <div class="werr" ${err?'style="display:block"':''}>${esc(err)}</div>
-  <div class="btnrow"><button class="ghost" onclick="copyAddress(this)">Copy address</button>
-  <button onclick="disconnectWallet()">Disconnect</button></div>
-  <div class="btnrow"><button class="ghost" onclick="closeWallet()">Close</button></div>`;
+  <div class="btnrow"><button class="ghost" onclick="copyAddress(this)"><i class="fa-solid fa-copy" aria-hidden="true"></i>Copy address</button>
+  <button onclick="disconnectWallet()"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Disconnect</button></div>
+  <div class="btnrow"><button class="ghost" onclick="closeWallet()"><i class="fa-solid fa-xmark" aria-hidden="true"></i>Close</button></div>`;
   return;
  }
  const opts=walletOptions();
  const isMobile=/Android|iPhone|iPad/i.test(navigator.userAgent);
- body.innerHTML=`<h3>Connect wallet</h3>
+ body.innerHTML=`<h3><i class="fa-solid fa-wallet" aria-hidden="true" style="color:var(--red);margin-right:8px"></i>Connect wallet</h3>
  <div class="wnote">See your own trades and keep a watchlist saved for your wallet. Read-only: we only ask who you are. No signing, no sending, no custody, ever.</div>
  <div class="werr" ${err?'style="display:block"':''}>${esc(err)}</div>
  ${opts.length?opts.map((o,i)=>`<button class="wopt" onclick="pickWallet(${i})">
-   ${o.icon&&String(o.icon).startsWith('data:image')?`<img src="${o.icon}" alt="">`:''}
-   ${esc(o.name)}<span class="wgo">Connect</span></button>`).join('')
+   ${o.icon&&String(o.icon).startsWith('data:image')?`<img src="${o.icon}" alt="">`:'<span class="wicon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>'}
+   ${esc(o.name)}<span class="wgo">Connect <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></button>`).join('')
   :`<div class="wnote">No Solana wallet found in this browser.${isMobile?' Open BloodPulse inside your wallet app instead:':' Install Phantom or Solflare, then come back.'}</div>
-   ${isMobile?`<a class="wopt" href="${browseLink('https://phantom.app/ul/browse/')}">Phantom<span class="wgo">Open in app</span></a>
-   <a class="wopt" href="${browseLink('https://solflare.com/ul/v1/browse/')}">Solflare<span class="wgo">Open in app</span></a>`
-   :`<a class="wopt" href="https://phantom.app" target="_blank" rel="noopener">Phantom<span class="wgo">Get it</span></a>
-   <a class="wopt" href="https://solflare.com" target="_blank" rel="noopener">Solflare<span class="wgo">Get it</span></a>`}`}
- <div class="btnrow"><button class="ghost" onclick="closeWallet()">Not now</button></div>`;
+   ${isMobile?`<a class="wopt" href="${browseLink('https://phantom.app/ul/browse/')}"><span class="wicon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>Phantom<span class="wgo">Open in app <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span></a>
+   <a class="wopt" href="${browseLink('https://solflare.com/ul/v1/browse/')}"><span class="wicon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>Solflare<span class="wgo">Open in app <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span></a>`
+   :`<a class="wopt" href="https://phantom.app" target="_blank" rel="noopener"><span class="wicon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>Phantom<span class="wgo">Get it <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span></a>
+   <a class="wopt" href="https://solflare.com" target="_blank" rel="noopener"><span class="wicon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>Solflare<span class="wgo">Get it <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span></a>`}`}
+ <div class="btnrow"><button class="ghost" onclick="closeWallet()"><i class="fa-solid fa-xmark" aria-hidden="true"></i>Not now</button></div>`;
 }
 window.openWallet=()=>{$('walletModal').classList.add('open');renderWalletSheet()};
 window.closeWallet=()=>$('walletModal').classList.remove('open');
@@ -274,7 +276,7 @@ window.disconnectWallet=async()=>{
  setWallet(null,null,null,null);renderWalletSheet();
 };
 window.copyAddress=async btn=>{
- try{await navigator.clipboard.writeText(wallet.address);btn.textContent='Copied ✓'}
+ try{await navigator.clipboard.writeText(wallet.address);btn.innerHTML='<i class="fa-solid fa-check" aria-hidden="true"></i>Copied'}
  catch{btn.textContent='Copy failed'}
 };
 const fmtUsd=v=>v==null?'—':v>=1e6?'$'+(v/1e6).toFixed(2)+'M':v>=1e5?'$'+(v/1e3).toFixed(1)+'K':'$'+Math.round(v).toLocaleString('en-US');
@@ -299,11 +301,11 @@ function sorted(){
  return list.slice(0,60);
 }
 function badges(c){let b='';
- if(c.launchAt&&Date.now()-c.launchAt<600000)b+='<span class="badge new">new</span>';
- if(c.volSol>=25||c.txns>=25)b+='<span class="badge hot">hot</span>';
- if(c.whales)b+='<span class="badge whale">whale</span>';
- if(c.devMoves)b+='<span class="badge dev">dev move</span>';
- if(c.bundles)b+='<span class="badge hot">bundle</span>';
+ if(c.launchAt&&Date.now()-c.launchAt<600000)b+='<span class="badge new"><i class="fa-solid fa-seedling" aria-hidden="true"></i>new</span>';
+ if(c.volSol>=25||c.txns>=25)b+='<span class="badge hot"><i class="fa-solid fa-fire" aria-hidden="true"></i>hot</span>';
+ if(c.whales)b+='<span class="badge whale"><i class="fa-solid fa-wallet" aria-hidden="true"></i>whale</span>';
+ if(c.devMoves)b+='<span class="badge dev"><i class="fa-solid fa-code" aria-hidden="true"></i>dev move</span>';
+ if(c.bundles)b+='<span class="badge hot"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>bundle</span>';
  return b}
 // Rows are reused per mint and only text updates on each live push. Rebuilding
 // innerHTML every few seconds restarted slow IPFS pfp loads before they finished,
@@ -343,17 +345,17 @@ function render(){
   if(r.src!==want){r.src=want;r.img.src=want}
   r.nm.textContent=c.name||c.symbol||'New coin';
   const bd=badges(c);if(r._bd!==bd){r._bd=bd;r.bd.innerHTML=bd}
-  const subHtml=`<span class="tick">${c.symbol?'$'+esc(c.symbol):''}</span><span>🌱 ${age(c)}</span>
+  const subHtml=`<span class="tick">${c.symbol?'$'+esc(c.symbol):''}</span><span><i class="fa-solid fa-clock" aria-hidden="true"></i>${age(c)}</span>
   <span>vol <b>${c.volSol.toFixed(1)} SOL</b></span><span>txns <b>${c.txns}</b> <span style="color:var(--grn)">${c.buys}B</span>/<span style="color:#ff6b85">${c.sells}S</span></span>
   <span>makers <b>${c.makers}</b></span>${c.holders!=null?`<span>holders <b>${c.holders}</b></span>`:''}
   <span style="color:${c.netSol>=0?'var(--grn)':'#ff6b85'}">net ${c.netSol>=0?'+':''}${c.netSol.toFixed(1)} SOL</span>`;
   if(r._sub!==subHtml){r._sub=subHtml;r.sub.innerHTML=subHtml}
   const pct=c.pct,up=pct!=null&&pct>=0;
   const pill=(pct!=null&&Math.abs(pct)>=0.1)
-    ?`<span class="pct ${up?'up':'dn'}">${(up?'▲ ':'▼ ')+Math.abs(pct).toFixed(1)+'%'}</span>`
+    ?`<span class="pct ${up?'up':'dn'}">${(up?'<i class="fa-solid fa-caret-up" aria-hidden="true"></i>':'<i class="fa-solid fa-caret-down" aria-hidden="true"></i>')+Math.abs(pct).toFixed(1)+'%'}</span>`
     :(c.complete?'<span class="pct up">graduated</span>'
       :`<span class="pct">bond ${(c.bondingPct??0).toFixed(1)}%</span>`);
-  const rightHtml=`<div class="mcap">${c.mcap!=null?fmtUsd(c.mcap):(c.mcapSol!=null?'◎'+c.mcapSol.toFixed(1):'$0')}</div>
+  const rightHtml=`<div class="mcap">${c.mcap!=null?fmtUsd(c.mcap):(c.mcapSol!=null?c.mcapSol.toFixed(1)+' SOL':'$0')}</div>
   ${pill}${spark(c.mcapHist,up)}`;
   if(r._right!==rightHtml){r._right=rightHtml;r.right.innerHTML=rightHtml;
    if(r._mcap!=null&&c.mcap!=null&&c.mcap!==r._mcap){r.el.classList.remove('tickup','tickdn');void r.el.offsetWidth;
@@ -382,15 +384,15 @@ function alertTableHtml(mint){
  const launch=mine.find(a=>a.type==='launch');
  const total=list=>list.reduce((s,a)=>s+(a.sol||0),0);
  const col=(list,kind,label)=>`<div class="acol ${kind}col">
-  <div class="ahead ${kind}">${label}<span>${list.length} · ${total(list).toFixed(2)} SOL</span></div>
+  <div class="ahead ${kind}"><span><i class="fa-solid ${kind==='buy'?'fa-arrow-trend-up':'fa-arrow-trend-down'}" aria-hidden="true"></i>${label}</span><span>${list.length} · ${total(list).toFixed(2)} SOL</span></div>
   ${list.length?list.map(a=>`<div class="arow"><span class="aamt">${fmtSol(a)}</span>
    <span class="atime">${ago(a.at)}</span>
-   <a href="https://solscan.io/tx/${a.signature}" target="_blank" rel="noopener">tx</a>
+   <a href="https://solscan.io/tx/${a.signature}" target="_blank" rel="noopener">tx<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
    ${flagTxt(a)?`<span class="aflag">${esc(flagTxt(a))}</span>`:''}</div>`).join('')
   :`<div class="aempty">No ${label.toLowerCase()} yet</div>`}</div>`;
  if(!buys.length&&!sells.length&&!launch)return'<div class="sub">No kept alerts for this coin yet.</div>';
- return `${launch?`<div class="launchline">🚀 Launched ${ago(launch.at)}
-  <a href="https://solscan.io/tx/${launch.signature}" target="_blank" rel="noopener">tx</a></div>`:''}
+ return `${launch?`<div class="launchline"><i class="fa-solid fa-rocket" aria-hidden="true"></i>Launched ${ago(launch.at)}
+  <a href="https://solscan.io/tx/${launch.signature}" target="_blank" rel="noopener">tx<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></div>`:''}
  <div class="alertgrid">${col(buys,'buy','Buys')}${col(sells,'sell','Sells')}</div>`;
 }
 function refreshAlertTable(){
@@ -402,20 +404,20 @@ window.openCoin=mint=>{sel=coins.find(c=>c.mint===mint);if(!sel)return;const c=s
  <div style="display:flex;gap:12px;align-items:center">
  <img class="img" src="${esc(c.image||fallbackAvatar(c))}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=fallbackAvatar(sel)">
  <div style="flex:1;min-width:0"><div class="name">${esc(c.name||c.symbol||'New coin')} ${badges(c)}</div>
- <div class="sub2"><span class="tick">${c.symbol?'$'+esc(c.symbol):''}</span><span>🌱 ${age(c)}</span><span>${c.mcap!=null?fmtUsd(c.mcap):'◎'+(c.mcapSol??0).toFixed(1)} mcap</span>
+ <div class="sub2"><span class="tick">${c.symbol?'$'+esc(c.symbol):''}</span><span><i class="fa-solid fa-clock" aria-hidden="true"></i>${age(c)}</span><span>${c.mcap!=null?fmtUsd(c.mcap):(c.mcapSol??0).toFixed(1)+' SOL'} mcap</span>
  <span>${c.complete?'graduated':'bond '+(c.bondingPct??0).toFixed(1)+'%'}</span>
- <span>${c.pct==null?'':(c.pct>=0?'▲ ':'▼ ')+Math.abs(c.pct).toFixed(1)+'% since first seen'}</span></div></div>
- <button class="ghost" onclick="closeDrawer()">✕</button></div>
+ <span>${c.pct==null?'':(c.pct>=0?'<i class="fa-solid fa-caret-up" aria-hidden="true"></i>':'<i class="fa-solid fa-caret-down" aria-hidden="true"></i>')+Math.abs(c.pct).toFixed(1)+'% since first seen'}</span></div></div>
+ <button class="ghost" onclick="closeDrawer()" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true" style="margin:0"></i></button></div>
  <div class="stats">
  <div class="stat"><b>${c.volSol.toFixed(1)}</b><span>vol SOL</span></div>
  <div class="stat"><b>${c.buys}/${c.sells}</b><span>buys/sells</span></div>
  <div class="stat"><b>${c.makers}</b><span>makers</span></div>
  <div class="stat"><b>${c.holders??'—'}</b><span>holders</span></div></div>
- <div class="btnrow"><button class="ghost dbtn" data-k="holders" onclick="detail('holders',this)">Holders</button><button class="ghost dbtn" data-k="ancestry" onclick="detail('ancestry',this)">Ancestry</button></div>
- <div class="btnrow"><button class="ghost dbtn" data-k="spoofs" onclick="detail('spoofs',this)">Bot flags</button><button class="dbtn" data-k="proof" onclick="detail('proof',this)">Verify proof</button></div>
- <div class="btnrow"><button class="ghost" id="watchMintBtn" onclick="watchMint(this)">${watch.includes(c.mint)?'Watching ✓':'Watch this mint'}</button></div>
+ <div class="btnrow"><button class="ghost dbtn" data-k="holders" onclick="detail('holders',this)"><i class="fa-solid fa-users" aria-hidden="true"></i>Holders</button><button class="ghost dbtn" data-k="ancestry" onclick="detail('ancestry',this)"><i class="fa-solid fa-sitemap" aria-hidden="true"></i>Ancestry</button></div>
+ <div class="btnrow"><button class="ghost dbtn" data-k="spoofs" onclick="detail('spoofs',this)"><i class="fa-solid fa-robot" aria-hidden="true"></i>Bot flags</button><button class="dbtn" data-k="proof" onclick="detail('proof',this)"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>Verify proof</button></div>
+ <div class="btnrow"><button class="ghost" id="watchMintBtn" onclick="watchMint(this)">${watch.includes(c.mint)?'<i class="fa-solid fa-check" aria-hidden="true"></i>Watching':'<i class="fa-solid fa-eye" aria-hidden="true"></i>Watch this mint'}</button></div>
  <div id="detailBox"></div>
- <h3 style="margin-top:16px">Recent alerts</h3>
+ <h3 style="margin-top:16px"><i class="fa-solid fa-bell" aria-hidden="true" style="color:var(--red);margin-right:8px"></i>Recent alerts</h3>
  <div id="alertTable">${alertTableHtml(mint)}</div>`;
  $('drawer').classList.add('open');$('drawer').scrollTop=0;};
 window.closeDrawer=()=>$('drawer').classList.remove('open');
@@ -445,7 +447,7 @@ function detailHtml(kind,out,c,target){
    const biggest=(out.holders||[]).slice(0,3).map((h,i)=>{
      const share=pctNum(h.amount,out.supply);
      return `<p>${['The biggest wallet','The second biggest wallet','The third biggest wallet'][i]} holds ${pctTxt(share)} of all coins.</p>`}).join('');
-   return `<h4>Who holds this coin?</h4>
+   return `<h4><i class="fa-solid fa-users" aria-hidden="true"></i>Who holds this coin?</h4>
    <p><b>${num(out.holderCount)} wallets</b> hold this coin${out.complete?'':', based on the holders we can see so far'}.</p>
    <p>The biggest 10 wallets together hold <b>${pctTxt(top10)}</b> of all coins. ${verdict}</p>
    <p>About <b>${pctTxt(pool)}</b> is still in the trading pool, and <b>${pctTxt(locked)}</b> is locked away and cannot be sold right now.</p>
@@ -459,7 +461,7 @@ function detailHtml(kind,out,c,target){
    const fundedTxt=funded===0
      ?'This wallet has not funded other wallets that we can see, which is a cleaner sign.'
      :`This wallet also sent money to <b>${num(funded)} other wallet${funded===1?'':'s'}</b>. That can be normal, but it is also how bundle buyers are set up, so stay alert.`;
-   return `<h4>Where did the creator money come from?</h4>
+   return `<h4><i class="fa-solid fa-sitemap" aria-hidden="true"></i>Where did the creator money come from?</h4>
    <p>${root}</p>
    <p>The money passed through <b>${num(hops)} wallet${hops===1?'':'s'}</b> before reaching the creator. More steps can mean someone tried to hide the trail.</p>
    <p>${fundedTxt}</p>`;}
@@ -473,11 +475,11 @@ function detailHtml(kind,out,c,target){
    const terminal=out.primaryTerminal
      ?`<p>It mostly trades through <b>${esc(out.primaryTerminal)}</b>.</p>`
      :'<p>We could not tell which trading app it normally uses.</p>';
-   return `<h4>Is a bot behind this?</h4>
+   return `<h4><i class="fa-solid fa-robot" aria-hidden="true"></i>Is a bot behind this?</h4>
    <p>${verdict}</p>
    <p>We found <b>${num(masked)} masked trade${masked===1?'':'s'}</b> from this wallet.</p>
    ${terminal}`;}
- return `<h4>This coin is real ✓</h4>
+ return `<h4><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>This coin is real</h4>
  <p>Blood checked this coin directly against the Solana chain, without trusting a price site or indexer.</p>
  <p>${out.exists?'The coin account exists on chain and its fingerprint matches a recent block, so this data was not made up.':'We could not confirm this coin account on chain yet, so do not trust it until it checks out.'}</p>
  <p>Trader meaning: you are looking at the real coin, not a fake copy fed to you by a middleman.</p>`;
@@ -503,16 +505,16 @@ window.detail=async(kind,btn)=>{
  }catch(e){
    if(sel!==c)return;
    box.innerHTML=`<h4>${labels[kind]}</h4><div class="sub">Could not load: ${esc(e.message||e)}</div>
-   <div class="btnrow"><button onclick="detail('${kind}',document.querySelector('[data-k=${kind}]'))">Retry</button></div>`;
+   <div class="btnrow"><button onclick="detail('${kind}',document.querySelector('[data-k=${kind}]'))"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i>Retry</button></div>`;
  }finally{if(btn)btn.disabled=false}
 };
 window.watchMint=async btn=>{
- if(!sel)return;btn.disabled=true;btn.textContent='Watching…';
+ if(!sel)return;btn.disabled=true;btn.innerHTML='<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>Watching';
  try{
-   await addWatch(sel.mint);btn.textContent='Watching ✓';
+   await addWatch(sel.mint);btn.innerHTML='<i class="fa-solid fa-check" aria-hidden="true"></i>Watching';
    const box=$('detailBox');box.className='show';
-   box.innerHTML=`<h4>Watching ✓</h4><div class="sub">${esc(sel.name||sel.symbol)} trades will surface in the Watchlist tab and alerts.</div>`;
- }catch(e){btn.textContent='Watch this mint';const box=$('detailBox');box.className='show';box.innerHTML=`<h4>Watch failed</h4><div class="sub">${esc(e.message||e)}</div>`}
+   box.innerHTML=`<h4><i class="fa-solid fa-eye" aria-hidden="true"></i>Watching</h4><div class="sub">${esc(sel.name||sel.symbol)} trades will surface in the Watchlist tab and alerts.</div>`;
+ }catch(e){btn.innerHTML='<i class="fa-solid fa-eye" aria-hidden="true"></i>Watch this mint';const box=$('detailBox');box.className='show';box.innerHTML=`<h4><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>Watch failed</h4><div class="sub">${esc(e.message||e)}</div>`}
  btn.disabled=false;
 };
 async function load(){try{const s=await (await fetch('/api/state')).json();
