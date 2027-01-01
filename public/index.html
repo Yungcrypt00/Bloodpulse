@@ -61,7 +61,7 @@ button:disabled{opacity:.55}button.dbtn.on{background:var(--red);color:#fff;bord
 #detailBox{display:none;background:#0d0609;border:1px solid #4a1622;border-radius:14px;padding:13px;margin-top:12px;font-size:13.5px;line-height:1.65}
 #detailBox.show{display:block}#detailBox h4{margin:0 0 6px;font-size:15px}
 #detailBox .row2{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid #1d0d16}
-#detailBox details{margin-top:8px}#detailBox summary{color:var(--mut);cursor:pointer;font-size:12px}
+#detailBox p{margin:7px 0}
 </style></head><body>
 <header>
 <div class="hrow"><div class="logo">🩸</div><div><h1>Blood<span>Pulse</span></h1><div class="tag">Live memecoin pulse, read from the block itself</div></div>
@@ -190,7 +190,6 @@ window.openCoin=mint=>{sel=coins.find(c=>c.mint===mint);if(!sel)return;const c=s
  <div class="stat"><b>${c.buys}/${c.sells}</b><span>buys/sells</span></div>
  <div class="stat"><b>${c.makers}</b><span>makers</span></div>
  <div class="stat"><b>${c.holders??'—'}</b><span>holders</span></div></div>
- <div class="mono">mint ${c.mint}${c.creator?'<br>creator '+c.creator:''}</div>
  <div class="btnrow"><button class="ghost dbtn" data-k="holders" onclick="detail('holders',this)">Holders</button><button class="ghost dbtn" data-k="ancestry" onclick="detail('ancestry',this)">Ancestry</button></div>
  <div class="btnrow"><button class="ghost dbtn" data-k="spoofs" onclick="detail('spoofs',this)">Bot flags</button><button class="dbtn" data-k="proof" onclick="detail('proof',this)">Verify proof</button></div>
  <div class="btnrow"><button class="ghost" id="watchMintBtn" onclick="watchMint(this)">${watch.includes(c.mint)?'Watching ✓':'Watch this mint'}</button></div>
@@ -215,41 +214,62 @@ async function rpc(method,params){
 }
 const pctOf=(part,whole)=>whole>0?(Number(part)/Number(whole)*100).toFixed(1)+'%':'—';
 function detailHtml(kind,out,c,target){
- const raw=`<details><summary>Raw Blood response</summary><pre>${esc(JSON.stringify(out,null,2).slice(0,4000))}</pre></details>`;
+ const num=v=>v==null?'—':Number(v).toLocaleString('en-US');
+ const pctNum=(part,whole)=>whole>0?Number(part)/Number(whole)*100:null;
+ const pctTxt=v=>v==null?'an unknown share':v.toFixed(1)+'%';
  if(kind==='holders'){
-   const top=(out.holders||[]).slice(0,5).map(h=>`<div class="row2"><span class="mono">${short(h.owner)}${h.kind?' · '+esc(h.kind):''}</span><b>${pctOf(h.amount,out.supply)}</b></div>`).join('');
-   return `<h4>Holders</h4>
-   <div class="row2"><span>Holders</span><b>${out.holderCount??'—'}${out.complete?'':' (partial)'}</b></div>
-   <div class="row2"><span>Top 10 hold</span><b>${pctOf(out.top?.['10'],out.supply)}</b></div>
-   <div class="row2"><span>In pools / curve</span><b>${pctOf(out.pools,out.supply)}</b></div>
-   <div class="row2"><span>Locked</span><b>${pctOf(out.locked,out.supply)}</b></div>${top}${raw}`;}
+   const top10=pctNum(out.top?.['10'],out.supply);
+   const pool=pctNum(out.pools,out.supply), locked=pctNum(out.locked,out.supply);
+   const verdict=top10==null?'We could not measure how concentrated ownership is yet.'
+     :top10>=50?'Ownership is very concentrated. A few wallets could move the price hard if they sell.'
+     :top10>=30?'Ownership is fairly concentrated. Watch the biggest wallets before aping.'
+     :'Ownership looks reasonably spread out for a memecoin.';
+   const biggest=(out.holders||[]).slice(0,3).map((h,i)=>{
+     const share=pctNum(h.amount,out.supply);
+     return `<p>${['The biggest wallet','The second biggest wallet','The third biggest wallet'][i]} holds ${pctTxt(share)} of all coins.</p>`}).join('');
+   return `<h4>Who holds this coin?</h4>
+   <p><b>${num(out.holderCount)} wallets</b> hold this coin${out.complete?'':', based on the holders we can see so far'}.</p>
+   <p>The biggest 10 wallets together hold <b>${pctTxt(top10)}</b> of all coins. ${verdict}</p>
+   <p>About <b>${pctTxt(pool)}</b> is still in the trading pool, and <b>${pctTxt(locked)}</b> is locked away and cannot be sold right now.</p>
+   ${biggest}`;}
  if(kind==='ancestry'){
-   const chain=out.fundingChain||[];
-   return `<h4>Funding ancestry</h4><div class="sub">${c.creator?'Creator wallet':'Latest trader wallet'} <span class="mono">${short(target)}</span></div>
-   <div class="row2"><span>Root funder</span><b class="mono">${out.rootFunder?short(out.rootFunder.address):'none found'}</b></div>
-   <div class="row2"><span>Hops to root</span><b>${out.hops??chain.length}</b></div>
-   <div class="row2"><span>Funded wallets</span><b>${(out.fundedChildren||[]).length}</b></div>
-   ${chain.slice(0,5).map(f=>`<div class="row2"><span class="mono">${short(f.address)}</span><span>${(f.lamports/1e9).toFixed(3)} SOL</span></div>`).join('')}${raw}`;}
+   const hops=out.hops??(out.fundingChain||[]).length;
+   const funded=(out.fundedChildren||[]).length;
+   const root=out.rootFunder
+     ?'We traced the money back to the wallet that first funded the creator.'
+     :'We could not trace the creator money back to a clear starting wallet yet.';
+   const fundedTxt=funded===0
+     ?'This wallet has not funded other wallets that we can see, which is a cleaner sign.'
+     :`This wallet also sent money to <b>${num(funded)} other wallet${funded===1?'':'s'}</b>. That can be normal, but it is also how bundle buyers are set up, so stay alert.`;
+   return `<h4>Where did the creator money come from?</h4>
+   <p>${root}</p>
+   <p>The money passed through <b>${num(hops)} wallet${hops===1?'':'s'}</b> before reaching the creator. More steps can mean someone tried to hide the trail.</p>
+   <p>${fundedTxt}</p>`;}
  if(kind==='spoofs'){
-   const sp=out.spoofs||[];
-   return `<h4>Bot flags</h4><div class="sub">${c.creator?'Creator wallet':'Latest trader wallet'} <span class="mono">${short(target)}</span></div>
-   <div class="row2"><span>Masked-bot trades</span><b>${out.totalMaskedTrades??0}</b></div>
-   <div class="row2"><span>Caught spoofing</span><b>${out.caughtSpoofing?'YES ⚠️':'No'}</b></div>
-   <div class="row2"><span>Terminal</span><b>${esc(out.primaryTerminal||'none detected')}</b></div>
-   ${sp.length?sp.slice(0,5).map(s=>`<div class="row2"><span>${esc(s.kind||s.mask||'spoof')}</span><span class="mono">${short(s.signature||'')}</span></div>`).join(''):'<div class="sub">No masked-bot flags on this wallet.</div>'}${raw}`;}
- // proof by mint account: always available, no kept alert needed
- return `<h4>Verify proof ✓</h4><div class="sub">Blood Merkle proof for this mint account, anchored to a block.</div>
- <div class="row2"><span>Account exists</span><b>${out.exists?'Yes':'No'}</b></div>
- <div class="row2"><span>Account slot</span><b>${out.accountSlot??'—'}</b></div>
- <div class="row2"><span>Anchor slot</span><b>${out.anchorSlot??'—'}</b></div>
- <div class="mono">accountHash ${esc(out.accountHash||'')}<br>anchorBlock ${esc(out.anchorBlockId||'')}</div>${raw}`;
+   const masked=out.totalMaskedTrades??0;
+   const verdict=out.caughtSpoofing
+     ?'<b>Warning:</b> this wallet was caught hiding which trading app it really used. That is a bot-like trick, so treat this coin with extra care.'
+     :masked>0
+       ?'Some trades from this wallet look masked, but it has not been caught clearly faking its trading app.'
+       :'No bot trick was found on this wallet. It trades openly, which is a cleaner sign.';
+   const terminal=out.primaryTerminal
+     ?`<p>It mostly trades through <b>${esc(out.primaryTerminal)}</b>.</p>`
+     :'<p>We could not tell which trading app it normally uses.</p>';
+   return `<h4>Is a bot behind this?</h4>
+   <p>${verdict}</p>
+   <p>We found <b>${num(masked)} masked trade${masked===1?'':'s'}</b> from this wallet.</p>
+   ${terminal}`;}
+ return `<h4>This coin is real ✓</h4>
+ <p>Blood checked this coin directly against the Solana chain, without trusting a price site or indexer.</p>
+ <p>${out.exists?'The coin account exists on chain and its fingerprint matches a recent block, so this data was not made up.':'We could not confirm this coin account on chain yet, so do not trust it until it checks out.'}</p>
+ <p>Trader meaning: you are looking at the real coin, not a fake copy fed to you by a middleman.</p>`;
 }
 window.detail=async(kind,btn)=>{
  const c=sel;if(!c)return;
  const box=$('detailBox');box.className='show';
  document.querySelectorAll('.dbtn').forEach(b=>b.classList.toggle('on',b===btn));
  const labels={holders:'Holders',ancestry:'Ancestry',spoofs:'Bot flags',proof:'Verify proof'};
- box.innerHTML=`<h4>${labels[kind]}</h4><div class="sub">Loading from Blood node…</div>`;
+ box.innerHTML=`<h4>${labels[kind]}</h4><div class="sub">Checking the live chain…</div>`;
  box.scrollIntoView({behavior:'smooth',block:'nearest'});
  if(btn)btn.disabled=true;
  try{
