@@ -189,7 +189,11 @@ async function enrichCoins(){
     if(!asset){c.enrichedAt=now;if(now-c.firstSeen<600000)enrichQueue.add(mints[i]);return}
     c.enrichedAt=now;
     const md=asset.content?.metadata||{};
-    if(md.name)c.name=md.name; if(md.symbol)c.symbol=md.symbol;
+    // getAsset can return mint-truncated placeholder name/symbol for fresh coins;
+    // never let it overwrite real name/ticker parsed from the create instruction.
+    const placeholder=v=>!v||String(v).includes('...')||String(v)===c.mint;
+    if(md.name&&!placeholder(md.name)&&(placeholder(c.name)||!c.name))c.name=md.name;
+    if(md.symbol&&!placeholder(md.symbol)&&(placeholder(c.symbol)||!c.symbol))c.symbol=md.symbol;
     const f=asset.blood_forensics||{};
     if(f.creator&&!c.creator)c.creator=f.creator;
     if(f.holders!=null)c.holders=f.holders;
