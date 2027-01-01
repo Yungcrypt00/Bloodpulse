@@ -193,16 +193,77 @@ input{background:var(--card)!important;color:var(--ink)!important;border:1px sol
 .stat{background:transparent!important;border:1px solid var(--line)!important}
 footer{color:var(--mut);border-top:1px solid var(--line);margin-top:44px;padding-top:20px}
 @media(max-width:720px){header{padding:14px 18px 10px}main{padding:24px 18px 80px}.row{padding:16px 2px}.name{font-size:18px!important}.mcap{font-size:18px!important}}
-</style></head><body><a class="skip" href="#list">Skip to coins</a>
+</style>
+<style id="readability">
+/* Readability pass: 4.5:1+ labels (#54463c on cream = 7.9:1), 12/14/16/20/28 scale */
+:root{--label:#54463c;--up:#14632c;--down:#8a1a12;--fs12:12px;--fs14:14px;--fs16:16px;--fs20:20px;--fs28:28px}
+body{font-size:var(--fs16)}
+header:before{display:none!important}
+.dot{color:var(--red)!important}
+.tag,.live,.cols,.sub,.sub2,.tick,footer,.wnote,.aempty,.arow .atime{color:var(--label)!important}
+.tag{font-size:var(--fs12)}.live{font-size:var(--fs12)}
+nav.tabs{gap:8px}
+.tab{min-height:44px!important;padding:10px 14px!important;font-size:var(--fs14);border-bottom:3px solid transparent!important}
+.tab:hover{background:var(--paper2)!important;color:var(--ink)!important}
+.tab:active{background:var(--line)!important}
+.tab.on{border-bottom-color:var(--red)!important;font-weight:700}
+.cols{display:grid;grid-template-columns:68px 1fr auto;align-items:end;font-size:var(--fs12);white-space:nowrap;overflow:hidden}
+.cols>span:first-child{grid-column:2}.cols>span:last-child{grid-column:3;text-align:right}
+.tip{border-bottom:1px dotted var(--label);cursor:help}
+#jargon{font-size:var(--fs12);color:var(--label);line-height:1.6;padding:8px 2px 0;max-width:760px}
+#list{display:grid;gap:8px;margin-top:8px}
+.row{padding:16px!important;margin:0!important;background:var(--card)!important;border:1px solid var(--line)!important;gap:12px;align-items:flex-start}
+.row:first-child{padding:16px!important;border-top:1px solid var(--line)!important}
+.row:hover{background:var(--paper2)!important}
+.row:active{background:var(--line)!important;transform:scale(.995)}
+button:active,.tab:active{transform:translateY(1px)}
+.name{font-size:var(--fs20)!important;line-height:1.25}
+.row:first-child .name{font-size:var(--fs28)!important}
+.tick{font-family:'Instrument Sans',sans-serif!important;font-size:var(--fs14);font-weight:600}
+.sub2{font-family:'Instrument Sans',sans-serif!important;font-size:var(--fs14);display:block;margin-top:2px}
+.statgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 14px;margin-top:10px;max-width:520px}
+.statgrid .cell{min-width:0}
+.statgrid .lab{display:block;font-size:var(--fs12);color:var(--label);text-transform:uppercase;letter-spacing:.06em;line-height:1.3}
+.statgrid .val{display:block;font-size:var(--fs16);font-weight:600;color:var(--ink);line-height:1.35;font-variant-numeric:tabular-nums;white-space:nowrap}
+.up-txt{color:var(--up)}.dn-txt{color:var(--down)}
+.right{text-align:right}
+.mcap{font-size:var(--fs20)!important;font-variant-numeric:tabular-nums;line-height:1.25}
+.row:first-child .mcap{font-size:var(--fs28)!important}
+.sparkrow{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:6px}
+.spark{display:block;margin:0}
+.pct{font-size:var(--fs14);font-weight:700;font-variant-numeric:tabular-nums;padding:3px 8px;margin:0}
+.pct.up{color:var(--up)!important;border-color:var(--up)}
+.pct.dn{color:var(--down)!important;border-color:var(--down)}
+.badge{font-size:var(--fs12)}
+.empty{font-size:var(--fs16);color:var(--label);padding:48px 16px}
+.empty b{display:block;font-family:'Fraunces',serif;font-size:var(--fs20);color:var(--ink);margin-bottom:6px}
+.stat b{font-size:var(--fs20);font-variant-numeric:tabular-nums}
+.stat span{font-size:var(--fs12);color:var(--label)}
+.arow,.ahead span,.live,.mono{font-variant-numeric:tabular-nums}
+.ahead.buy{color:var(--up)}.ahead.sell{color:var(--down)}
+.card h3{font-size:var(--fs20)}
+.sub{font-size:var(--fs14)}
+@media(max-width:640px){
+ .cols{grid-template-columns:60px 1fr auto}
+ .cols>span:first-child{overflow:hidden;text-overflow:ellipsis}
+ .row{padding:14px!important}.row:first-child{padding:14px!important}
+ .statgrid{gap:8px 10px}
+ .spark{width:72px;height:24px}
+ .name{font-size:var(--fs16)!important}.row:first-child .name{font-size:var(--fs20)!important}
+ .mcap{font-size:var(--fs16)!important}.row:first-child .mcap{font-size:var(--fs20)!important}
+}
+</style>
+</head><body><a class="skip" href="#list">Skip to coins</a>
 <header>
 <div class="hrow"><div class="logo" aria-hidden="true"><i class="fa-solid fa-droplet"></i></div><div><h1>Blood<span>Pulse</span></h1><div class="tag">Live memecoin pulse, read from the block itself</div></div>
-<div class="walletright"><div class="live"><i class="fa-solid fa-circle dot" aria-hidden="true"></i><span id="liveTxt">connecting</span><br><span id="coinCount"></span></div>
+<div class="walletright"><div class="live"><i class="fa-solid fa-circle dot" aria-hidden="true"></i><span id="liveTxt">fetching live tokens…</span><br><span id="coinCount"></span></div>
 <button id="walletBtn" onclick="openWallet()"><i class="fa-solid fa-wallet" aria-hidden="true"></i>Connect wallet</button></div></div>
 <nav class="tabs" id="tabs"></nav>
 </header>
 <main>
-<div class="cols"><span>Coin · session flow · $5K+ mcap only</span><span>Market cap · since first seen</span></div>
-<div id="list"><div class="empty">Listening to Blood Client live block feed…<br>Only coins above $5K market cap appear.</div></div>
+<div class="cols"><span>Coin · <span class="tip" tabindex="0" title="Session flow: buys minus sells since we started watching this coin">session flow</span> · $5K+ <span class="tip" tabindex="0" title="Mcap (market cap): the total value of all coins in circulation">mcap</span> only</span><span>Market cap · since first seen</span></div>
+<div id="jargon">New here? <b>Mcap</b> is the coin's total value. <b>Makers</b> are the distinct wallets trading it. <b>Session flow</b> is buys minus sells since we started watching. Only coins above $5K mcap are shown.</div>
+<div id="list"><div class="empty"><b>Fetching live tokens…</b>Listening to the Blood Client live block feed. Coins above $5K market cap will appear here in a few seconds.</div></div>
 <div class="card" id="watchCard"><h3><i class="fa-solid fa-eye" aria-hidden="true"></i>Watchlist</h3><div class="sub" id="watchSub">Add a wallet or mint. Its trades surface here and in alerts. Connect your wallet and this list is saved for that wallet on this device.</div>
 <input id="watchInput" placeholder="Wallet or mint address" autocomplete="off"><button id="watchBtn" style="width:100%"><i class="fa-solid fa-plus" aria-hidden="true"></i>Watch</button>
 <div id="watchList"></div>
@@ -385,8 +446,8 @@ const age=c=>{const t=c.launchAt||c.firstSeen;const s=Math.max(0,Math.round((Dat
 const ago=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));return s<60?s+'s ago':Math.round(s/60)+'m ago'};
 function spark(hist,up){if(!hist||hist.length<2)return'';
  const min=Math.min(...hist),max=Math.max(...hist),rg=(max-min)||1;
- const pts=hist.map((v,i)=>`${(i/(hist.length-1)*64).toFixed(1)},${(18-(v-min)/rg*16).toFixed(1)}`).join(' ');
- return `<svg class="spark" width="64" height="20"><polyline points="${pts}" fill="none" stroke="${up?'#2eff7a':'#ff6b85'}" stroke-width="1.8"/></svg>`}
+ const pts=hist.map((v,i)=>`${(i/(hist.length-1)*96).toFixed(1)},${(26-(v-min)/rg*24).toFixed(1)}`).join(' ');
+ return `<svg class="spark" width="96" height="28" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${up?'#14632c':'#8a1a12'}" stroke-width="2.2"/></svg>`}
 function sorted(){
  // Quality gate: only tokens above $5k mcap, every tab. Server enforces it;
  // this guard keeps a stale snapshot from ever rendering a sub-$5k row.
@@ -435,7 +496,7 @@ function render(){
  const list=sorted();
  $('coinCount').textContent=coins.length?coins.length+' coins above $5K mcap':'';
  const box=$('list');
- if(!list.length){box.innerHTML=`<div class="empty">${tab==='watch'?'Nothing watched above $5K mcap yet. Add a wallet or mint below.':'No coins above $5K mcap in this view yet. Feed is live, waiting.'}</div>`;return}
+ if(!list.length){box.innerHTML=`<div class="empty"><b>Nothing here yet</b>${tab==='watch'?'No watched coin is above $5K mcap right now. Add a wallet or mint below and it will show up here.':'No coin above $5K mcap fits this view yet. The feed is live, so new coins will appear on their own.'}</div>`;return}
  if(box.querySelector('.empty'))box.innerHTML='';
  const keep=new Set(list.map(c=>c.mint));
  for(const child of[...box.children])if(!keep.has(child.dataset.mint))child.remove();
@@ -445,10 +506,16 @@ function render(){
   if(r.src!==want){r.src=want;r.img.src=want}
   r.nm.textContent=c.name||c.symbol||'New coin';
   const bd=badges(c);if(r._bd!==bd){r._bd=bd;r.bd.innerHTML=bd}
-  const subHtml=`<span class="tick">${c.symbol?'$'+esc(c.symbol):''}</span><span><i class="fa-solid fa-clock" aria-hidden="true"></i>${age(c)}</span>
-  <span>vol <b>${c.volSol.toFixed(1)} SOL</b></span><span>txns <b>${c.txns}</b> <span style="color:var(--grn)">${c.buys}B</span>/<span style="color:#ff6b85">${c.sells}S</span></span>
-  <span>makers <b>${c.makers}</b></span>${c.holders!=null?`<span>holders <b>${c.holders}</b></span>`:''}
-  <span style="color:${c.netSol>=0?'var(--grn)':'#ff6b85'}">net ${c.netSol>=0?'+':''}${c.netSol.toFixed(1)} SOL</span>`;
+  const cell=(lab,val,tip)=>`<div class="cell"><span class="lab"${tip?` title="${tip}"`:''}>${lab}</span><span class="val">${val}</span></div>`;
+  const subHtml=`<span class="tick">${c.symbol?'$'+esc(c.symbol):''}</span>
+  <div class="statgrid">
+  ${cell('Volume',c.volSol.toFixed(1)+' SOL','Total traded since we started watching')}
+  ${cell('Tx',`${c.txns} · <span class="up-txt">${c.buys}B</span>/<span class="dn-txt">${c.sells}S</span>`,'Trades: buys / sells')}
+  ${cell('Makers',c.makers,'Distinct wallets trading this coin')}
+  ${cell('Holders',c.holders??'—','Wallets holding this coin')}
+  ${cell('Net flow',`<span class="${c.netSol>=0?'up-txt':'dn-txt'}">${c.netSol>=0?'+':''}${c.netSol.toFixed(1)} SOL</span>`,'Session flow: buys minus sells')}
+  ${cell('Age',age(c),'Time since launch')}
+  </div>`;
   if(r._sub!==subHtml){r._sub=subHtml;r.sub.innerHTML=subHtml}
   const pct=c.pct,up=pct!=null&&pct>=0;
   const pill=(pct!=null&&Math.abs(pct)>=0.1)
@@ -456,7 +523,7 @@ function render(){
     :(c.complete?'<span class="pct up">graduated</span>'
       :`<span class="pct">bond ${(c.bondingPct??0).toFixed(1)}%</span>`);
   const rightHtml=`<div class="mcap">${c.mcap!=null?fmtUsd(c.mcap):(c.mcapSol!=null?c.mcapSol.toFixed(1)+' SOL':'$0')}</div>
-  ${pill}${spark(c.mcapHist,up)}`;
+  <div class="sparkrow">${pill}${spark(c.mcapHist,up)}</div>`;
   if(r._right!==rightHtml){r._right=rightHtml;r.right.innerHTML=rightHtml;
    if(r._mcap!=null&&c.mcap!=null&&c.mcap!==r._mcap){r.el.classList.remove('tickup','tickdn');void r.el.offsetWidth;
     r.el.classList.add(c.mcap>r._mcap?'tickup':'tickdn')}
@@ -619,7 +686,7 @@ window.watchMint=async btn=>{
 };
 async function load(){try{const s=await (await fetch('/api/state')).json();
  alerts=s.alerts;coins=s.coins||coins;
- $('liveTxt').textContent=s.health.connected?'live · lag '+(s.health.feedLag??'?')+' slots':'reconnecting';
+ $('liveTxt').textContent=s.health.connected?'live · lag '+(s.health.feedLag??'?')+' slots':'reconnecting, fetching live tokens…';
  render()}catch{}}
 $('watchBtn').onclick=async()=>{
  const address=$('watchInput').value.trim();if(!address)return;
