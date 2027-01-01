@@ -54,6 +54,11 @@ pre{white-space:pre-wrap;font-size:11.5px;color:#d8b7be;max-height:300px;overflo
 .stat{background:#0d0609;border:1px solid var(--line);border-radius:12px;padding:9px;text-align:center}
 .stat b{display:block;font-size:15px}.stat span{color:var(--mut);font-size:10.5px;text-transform:uppercase;letter-spacing:.5px}
 footer{color:var(--mut);font-size:11.5px;line-height:1.6;padding:14px 6px}
+button:disabled{opacity:.55}button.dbtn.on{background:var(--red);color:#fff;border-color:var(--red)}
+#detailBox{display:none;background:#0d0609;border:1px solid #4a1622;border-radius:14px;padding:13px;margin-top:12px;font-size:13.5px;line-height:1.65}
+#detailBox.show{display:block}#detailBox h4{margin:0 0 6px;font-size:15px}
+#detailBox .row2{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid #1d0d16}
+#detailBox details{margin-top:8px}#detailBox summary{color:var(--mut);cursor:pointer;font-size:12px}
 </style></head><body>
 <header>
 <div class="hrow"><div class="logo">🩸</div><div><h1>Blood<span>Pulse</span></h1><div class="tag">Live memecoin pulse, read from the block itself</div></div>
@@ -140,15 +145,19 @@ function render(){
   const r=rowFor(c);r.el.dataset.mint=c.mint;
   const want=c.image&&!r.failed.has(c.image)?c.image:fallbackAvatar(c);
   if(r.src!==want){r.src=want;r.img.src=want}
-  r.nm.textContent=c.name||short(c.mint);
+  r.nm.textContent=c.name||c.symbol||'New coin';
   r.bd.innerHTML=badges(c);
-  r.sub.innerHTML=`<span class="tick">${c.symbol?'$'+esc(c.symbol):short(c.mint)}</span><span>🌱 ${age(c)}</span>
+  r.sub.innerHTML=`<span class="tick">${c.symbol?'$'+esc(c.symbol):''}</span><span>🌱 ${age(c)}</span>
   <span>vol <b>${c.volSol.toFixed(1)} SOL</b></span><span>txns <b>${c.txns}</b> <span style="color:var(--grn)">${c.buys}B</span>/<span style="color:#ff6b85">${c.sells}S</span></span>
   <span>makers <b>${c.makers}</b></span>${c.holders!=null?`<span>holders <b>${c.holders}</b></span>`:''}
   <span style="color:${c.netSol>=0?'var(--grn)':'#ff6b85'}">net ${c.netSol>=0?'+':''}${c.netSol.toFixed(1)} SOL</span>`;
   const pct=c.pct,up=pct!=null&&pct>=0;
-  r.right.innerHTML=`<div class="mcap">${fmtUsd(c.mcap)}</div>
-  <span class="pct ${pct==null?'':up?'up':'dn'}">${pct==null?'—':(up?'▲ ':'▼ ')+Math.abs(pct).toFixed(1)+'%'}</span>${spark(c.mcapHist,up)}`;
+  const pill=(pct!=null&&Math.abs(pct)>=0.1)
+    ?`<span class="pct ${up?'up':'dn'}">${(up?'▲ ':'▼ ')+Math.abs(pct).toFixed(1)+'%'}</span>`
+    :(c.complete?'<span class="pct up">graduated</span>'
+      :`<span class="pct">bond ${(c.bondingPct??0).toFixed(1)}%</span>`);
+  r.right.innerHTML=`<div class="mcap">${c.mcap!=null?fmtUsd(c.mcap):(c.mcapSol!=null?'◎'+c.mcapSol.toFixed(1):'$0')}</div>
+  ${pill}${spark(c.mcapHist,up)}`;
   box.appendChild(r.el); // moves node into order without recreating the img
  }
  if(rowCache.size>400)for(const k of[...rowCache.keys()].slice(0,150))if(!keep.has(k))rowCache.delete(k);
@@ -158,8 +167,9 @@ window.openCoin=mint=>{sel=coins.find(c=>c.mint===mint);if(!sel)return;const c=s
  $('drawerBody').innerHTML=`
  <div style="display:flex;gap:12px;align-items:center">
  <img class="img" src="${esc(c.image||fallbackAvatar(c))}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=fallbackAvatar(sel)">
- <div style="flex:1;min-width:0"><div class="name">${esc(c.name||short(c.mint))} ${badges(c)}</div>
- <div class="sub2"><span class="tick">${c.symbol?'$'+esc(c.symbol):''}</span><span>🌱 ${age(c)}</span><span>${fmtUsd(c.mcap)} mcap</span>
+ <div style="flex:1;min-width:0"><div class="name">${esc(c.name||c.symbol||'New coin')} ${badges(c)}</div>
+ <div class="sub2"><span class="tick">${c.symbol?'$'+esc(c.symbol):''}</span><span>🌱 ${age(c)}</span><span>${c.mcap!=null?fmtUsd(c.mcap):'◎'+(c.mcapSol??0).toFixed(1)} mcap</span>
+ <span>${c.complete?'graduated':'bond '+(c.bondingPct??0).toFixed(1)+'%'}</span>
  <span>${c.pct==null?'':(c.pct>=0?'▲ ':'▼ ')+Math.abs(c.pct).toFixed(1)+'% since first seen'}</span></div></div>
  <button class="ghost" onclick="closeDrawer()">✕</button></div>
  <div class="stats">
@@ -168,26 +178,94 @@ window.openCoin=mint=>{sel=coins.find(c=>c.mint===mint);if(!sel)return;const c=s
  <div class="stat"><b>${c.makers}</b><span>makers</span></div>
  <div class="stat"><b>${c.holders??'—'}</b><span>holders</span></div></div>
  <div class="mono">mint ${c.mint}${c.creator?'<br>creator '+c.creator:''}</div>
- <div class="btnrow"><button class="ghost" onclick="detail('holders')">Holders</button><button class="ghost" onclick="detail('ancestry')">Ancestry</button></div>
- <div class="btnrow"><button class="ghost" onclick="detail('spoofs')">Bot flags</button><button onclick="detail('proof')">Verify proof</button></div>
- <div class="btnrow"><button class="ghost" onclick="watchMint()">Watch this mint</button></div>
+ <div class="btnrow"><button class="ghost dbtn" data-k="holders" onclick="detail('holders',this)">Holders</button><button class="ghost dbtn" data-k="ancestry" onclick="detail('ancestry',this)">Ancestry</button></div>
+ <div class="btnrow"><button class="ghost dbtn" data-k="spoofs" onclick="detail('spoofs',this)">Bot flags</button><button class="dbtn" data-k="proof" onclick="detail('proof',this)">Verify proof</button></div>
+ <div class="btnrow"><button class="ghost" id="watchMintBtn" onclick="watchMint(this)">${watch.includes(c.mint)?'Watching ✓':'Watch this mint'}</button></div>
+ <div id="detailBox"></div>
  <h3 style="margin-top:16px">Recent alerts</h3>
  ${mine.length?mine.map(a=>`<div class="alertline"><span class="chip ${a.type}">${a.type}</span>
  <span>${a.sol!=null?a.sol.toFixed(3)+' SOL '+(a.solLabel||''):''} ${a.flags.join(' ')}</span>
  <span style="color:var(--mut)">${ago(a.at)}</span>
- <a href="https://solscan.io/tx/${a.signature}" target="_blank" rel="noopener">tx</a></div>`).join(''):'<div class="sub">No kept alerts for this coin yet.</div>'}
- <pre id="detail"></pre>`;
- $('drawer').classList.add('open');};
+ <a href="https://solscan.io/tx/${a.signature}" target="_blank" rel="noopener">tx</a></div>`).join(''):'<div class="sub">No kept alerts for this coin yet.</div>'}`;
+ $('drawer').classList.add('open');$('drawer').scrollTop=0;};
 window.closeDrawer=()=>$('drawer').classList.remove('open');
-async function rpc(method,params){const r=await fetch('/api/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,params})});return r.json()}
-window.detail=async kind=>{const c=sel;if(!c)return;$('detail').textContent='loading from Blood node…';let out;
- const a=alerts.find(x=>x.mint===c.mint);
- if(kind==='holders')out=await (await fetch('/api/holders/'+c.mint)).json();
- if(kind==='ancestry')out=await rpc('blood_getFundingAncestry',[c.creator||a?.signer]);
- if(kind==='spoofs')out=await rpc('blood_getTerminalSpoofs',[c.creator||a?.signer]);
- if(kind==='proof')out=a?await rpc('blood_getProof',[a.signature]):{error:'no alert signature yet for this coin'};
- $('detail').textContent=JSON.stringify(out,null,2).slice(0,4000);};
-window.watchMint=async()=>{await fetch('/api/watch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:sel.mint})});load()};
+document.querySelector('.grab').onclick=()=>closeDrawer();
+async function fetchJson(url,opts={},tries=2){
+ for(let i=0;i<tries;i++){try{
+   const r=await fetch(url,{...opts,signal:AbortSignal.timeout(25000)});
+   const j=await r.json(); if(j&&j.error&&i<tries-1)continue; return j;
+ }catch(e){if(i===tries-1)throw e}}
+}
+async function rpc(method,params){
+ const j=await fetchJson('/api/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,params})});
+ if(j.error)throw new Error(j.error); return j.result;
+}
+const pctOf=(part,whole)=>whole>0?(Number(part)/Number(whole)*100).toFixed(1)+'%':'—';
+function detailHtml(kind,out,c,target){
+ const raw=`<details><summary>Raw Blood response</summary><pre>${esc(JSON.stringify(out,null,2).slice(0,4000))}</pre></details>`;
+ if(kind==='holders'){
+   const top=(out.holders||[]).slice(0,5).map(h=>`<div class="row2"><span class="mono">${short(h.owner)}${h.kind?' · '+esc(h.kind):''}</span><b>${pctOf(h.amount,out.supply)}</b></div>`).join('');
+   return `<h4>Holders</h4>
+   <div class="row2"><span>Holders</span><b>${out.holderCount??'—'}${out.complete?'':' (partial)'}</b></div>
+   <div class="row2"><span>Top 10 hold</span><b>${pctOf(out.top?.['10'],out.supply)}</b></div>
+   <div class="row2"><span>In pools / curve</span><b>${pctOf(out.pools,out.supply)}</b></div>
+   <div class="row2"><span>Locked</span><b>${pctOf(out.locked,out.supply)}</b></div>${top}${raw}`;}
+ if(kind==='ancestry'){
+   const chain=out.fundingChain||[];
+   return `<h4>Funding ancestry</h4><div class="sub">${c.creator?'Creator wallet':'Latest trader wallet'} <span class="mono">${short(target)}</span></div>
+   <div class="row2"><span>Root funder</span><b class="mono">${out.rootFunder?short(out.rootFunder.address):'none found'}</b></div>
+   <div class="row2"><span>Hops to root</span><b>${out.hops??chain.length}</b></div>
+   <div class="row2"><span>Funded wallets</span><b>${(out.fundedChildren||[]).length}</b></div>
+   ${chain.slice(0,5).map(f=>`<div class="row2"><span class="mono">${short(f.address)}</span><span>${(f.lamports/1e9).toFixed(3)} SOL</span></div>`).join('')}${raw}`;}
+ if(kind==='spoofs'){
+   const sp=out.spoofs||[];
+   return `<h4>Bot flags</h4><div class="sub">${c.creator?'Creator wallet':'Latest trader wallet'} <span class="mono">${short(target)}</span></div>
+   <div class="row2"><span>Masked-bot trades</span><b>${out.totalMaskedTrades??0}</b></div>
+   <div class="row2"><span>Caught spoofing</span><b>${out.caughtSpoofing?'YES ⚠️':'No'}</b></div>
+   <div class="row2"><span>Terminal</span><b>${esc(out.primaryTerminal||'none detected')}</b></div>
+   ${sp.length?sp.slice(0,5).map(s=>`<div class="row2"><span>${esc(s.kind||s.mask||'spoof')}</span><span class="mono">${short(s.signature||'')}</span></div>`).join(''):'<div class="sub">No masked-bot flags on this wallet.</div>'}${raw}`;}
+ // proof by mint account: always available, no kept alert needed
+ return `<h4>Verify proof ✓</h4><div class="sub">Blood Merkle proof for this mint account, anchored to a block.</div>
+ <div class="row2"><span>Account exists</span><b>${out.exists?'Yes':'No'}</b></div>
+ <div class="row2"><span>Account slot</span><b>${out.accountSlot??'—'}</b></div>
+ <div class="row2"><span>Anchor slot</span><b>${out.anchorSlot??'—'}</b></div>
+ <div class="mono">accountHash ${esc(out.accountHash||'')}<br>anchorBlock ${esc(out.anchorBlockId||'')}</div>${raw}`;
+}
+window.detail=async(kind,btn)=>{
+ const c=sel;if(!c)return;
+ const box=$('detailBox');box.className='show';
+ document.querySelectorAll('.dbtn').forEach(b=>b.classList.toggle('on',b===btn));
+ const labels={holders:'Holders',ancestry:'Ancestry',spoofs:'Bot flags',proof:'Verify proof'};
+ box.innerHTML=`<h4>${labels[kind]}</h4><div class="sub">Loading from Blood node…</div>`;
+ box.scrollIntoView({behavior:'smooth',block:'nearest'});
+ if(btn)btn.disabled=true;
+ try{
+   const a=alerts.find(x=>x.mint===c.mint);
+   const target=c.creator||a?.signer;
+   let out;
+   if(kind==='holders'){out=await fetchJson('/api/holders/'+c.mint);if(out.error)throw new Error(out.error)}
+   else if(kind==='ancestry'){if(!target)throw new Error('Creator wallet not known yet, try again in a few seconds');out=await rpc('blood_getFundingAncestry',[target])}
+   else if(kind==='spoofs'){if(!target)throw new Error('Creator wallet not known yet, try again in a few seconds');out=await rpc('blood_getTerminalSpoofs',[target])}
+   else out=await rpc('blood_getProof',[c.mint]);
+   if(sel!==c)return;
+   box.innerHTML=detailHtml(kind,out,c,target);
+ }catch(e){
+   if(sel!==c)return;
+   box.innerHTML=`<h4>${labels[kind]}</h4><div class="sub">Could not load: ${esc(e.message||e)}</div>
+   <div class="btnrow"><button onclick="detail('${kind}',document.querySelector('[data-k=${kind}]'))">Retry</button></div>`;
+ }finally{if(btn)btn.disabled=false}
+};
+window.watchMint=async btn=>{
+ if(!sel)return;btn.disabled=true;btn.textContent='Watching…';
+ try{
+   const j=await fetchJson('/api/watch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:sel.mint})});
+   watch=j.watch||watch;btn.textContent='Watching ✓';
+   $('watchList').innerHTML=watch.map(w=>short(w)).join('<br>');
+   const box=$('detailBox');box.className='show';
+   box.innerHTML=`<h4>Watching ✓</h4><div class="sub">${esc(sel.name||sel.symbol)} trades will surface in the Watchlist tab and alerts.</div>`;
+ }catch(e){btn.textContent='Watch this mint';const box=$('detailBox');box.className='show';box.innerHTML=`<h4>Watch failed</h4><div class="sub">${esc(e.message||e)}</div>`}
+ btn.disabled=false;
+};
 async function load(){try{const s=await (await fetch('/api/state')).json();
  alerts=s.alerts;coins=s.coins||coins;watch=s.watch;
  $('liveTxt').textContent=s.health.connected?'live · lag '+(s.health.feedLag??'?')+' slots':'reconnecting';

@@ -1,6 +1,7 @@
 // BloodPulse worker + web server. No dependencies. Data only from Blood Client node.
 import http from 'node:http';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,6 +43,46 @@ export function parsePumpData(b,off=0){
   return out;
 }
 export function parsePumpIx(dataB58){try{return parsePumpData(b58decode(dataB58))||{type:'activity',disc:'unknown'}}catch{return{type:'activity',disc:'unknown'}}}
+export function b58encode(buf){let n=0n;for(const b of buf)n=n*256n+BigInt(b);let s='';while(n>0n){s=B58[Number(n%58n)]+s;n/=58n}let pad=0;while(buf[pad]===0)pad++;return '1'.repeat(pad)+s}
+// Metaplex metadata PDA for legacy SPL pump mints (no Token-2022 tokenMetadata extension).
+const META_PROG='metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s';
+const ED_P=(1n<<255n)-19n, ED_D=((ED_P-121665n)*modPow(121666n,ED_P-2n,ED_P))%ED_P;
+function modPow(b,e,m){let r=1n;b%=m;while(e>0n){if(e&1n)r=r*b%m;b=b*b%m;e>>=1n}return r}
+function onCurve(buf){let y=0n;for(let i=31;i>=0;i--)y=(y<<8n)|BigInt(buf[i]);const sign=buf[31]>>7;y&=((1n<<255n)-1n);
+  if(y>=ED_P)return false;const yy=y*y%ED_P;
+  const x2=((yy-1n+ED_P)%ED_P)*modPow((ED_D*yy+1n)%ED_P,ED_P-2n,ED_P)%ED_P;
+  let x=modPow(x2,(ED_P+3n)/8n,ED_P);
+  if((x*x-x2)%ED_P!==0n)x=x*modPow(2n,(ED_P-1n)/4n,ED_P)%ED_P;
+  if(((x*x-x2)%ED_P+ED_P)%ED_P!==0n)return false;
+  return !(x===0n&&sign)}
+export function pda(seeds,prog){
+  const progB=b58decode(prog);
+  for(let bump=255;bump>=0;bump--){
+    const h=crypto.createHash('sha256');
+    for(const s of seeds)h.update(s);
+    h.update(Buffer.from([bump])).update(progB).update(Buffer.from('ProgramDerivedAddress'));
+    const d=h.digest(); if(!onCurve(d))return b58encode(d);
+  }return null}
+export function metadataPda(mint){return pda([Buffer.from('metadata'),b58decode(META_PROG),b58decode(mint)],META_PROG)}
+export function bondingCurvePda(mint){return pda([Buffer.from('bonding-curve'),b58decode(mint)],PUMP)}
+// Pump bonding curve account: disc8, virtualTokenReserves, virtualSolReserves,
+// realTokenReserves, realSolReserves, tokenTotalSupply (u64s), complete bool.
+export function parseBondingCurve(buf){
+  try{if(!buf||buf.length<49)return null;
+    const u=o=>Number(buf.readBigUInt64LE(o));
+    const vTok=u(8),vSol=u(16),rTok=u(24),supply=u(40);
+    if(!vTok||!vSol||!supply)return null;
+    return{mcapSol:(vSol/1e9)*(supply/vTok),
+      bondingPct:Math.max(0,Math.min(100,(1-rTok/793100000000000)*100)),
+      complete:buf[48]!==0,
+      creator:buf.length>=81?b58encode(buf.subarray(49,81)):null};
+  }catch{return null}}
+export function parseMetaplex(buf){
+  try{let o=65;const read=()=>{const len=buf.readUInt32LE(o);o+=4;if(len>400)return null;
+      const v=buf.subarray(o,o+len).toString('utf8').replace(/\0+$/g,'').trim();o+=len;return v};
+    const name=read(),symbol=read(),uri=read();
+    if(!name||!symbol)return null;return{name:name.slice(0,80),symbol:symbol.slice(0,20),uri:uri||null};
+  }catch{return null}}
 
 export function classifyTx(tx){
   const keys=tx.transaction.message.accountKeys.map(k=>typeof k==='string'?k:k.pubkey);
@@ -69,8 +110,12 @@ export function classifyTx(tx){
 }
 
 async function rpc(method,params=[]){
-  const r=await fetch(RPC,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(20000)});
-  const j=await r.json(); if(j.error)throw new Error(method+' '+JSON.stringify(j.error)); return j.result;
+  let last;
+  for(let i=0;i<2;i++){try{
+    const r=await fetch(RPC,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(20000)});
+    const j=await r.json(); if(j.error)throw new Error(method+' '+JSON.stringify(j.error)); return j.result;
+  }catch(e){last=e;if(String(e.message).includes(method+' {'))throw e}}
+  throw last;
 }
 async function rpcBatchTx(sigs){
   const out=new Array(sigs.length).fill(null);
@@ -107,6 +152,19 @@ function health(){return{slot:state.slot,blockSlot:state.blockSlot,txPerBlock:st
 // Coin aggregation for list view (original BloodPulse layout). Stats derive only from
 // classified Blood-feed trades this session; name/symbol/image/mcap/holders from Blood getAsset.
 const coins=new Map(); const enrichQueue=new Set();
+// SOL/USD from Raydium SOL/USDC pool vault reserves read through Blood
+// (pool 58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2, vaults verified on-chain
+// Jan 1 2027). No price API: reserves are chain state Blood already serves.
+let solUsd=null,solUsdAt=0;
+async function fetchSolUsd(){
+  if(Date.now()-solUsdAt<25000)return;
+  try{
+    const r=await rpc('getMultipleAccounts',[['DQyrAcCrDXQ7NeoqGgDCZwBvWDcYmFCjSb9JtteuvPpz','HLmqeL62xR1QoZ1HKKbXRrdN1p3phKpxRMb2VVopvBBz'],{encoding:'jsonParsed'}]);
+    const [wsol,usdc]=(r?.value||[]).map(v=>v?.data?.parsed?.info?.tokenAmount?.amount);
+    if(wsol&&usdc){const p=(Number(usdc)/1e6)/(Number(wsol)/1e9);
+      if(p>1&&p<100000){solUsd=p;solUsdAt=Date.now()}}
+  }catch{}
+}
 // Metadata URI from the create instruction is the fastest source of name/ticker/pfp:
 // getAsset indexing lags brand-new mints by seconds to minutes, the URI is in the launch tx itself.
 const GATEWAYS=['https://gateway.pinata.cloud/ipfs/','https://pump.mypinata.cloud/ipfs/','https://ipfs.io/ipfs/','https://dweb.link/ipfs/'];
@@ -125,6 +183,31 @@ function fallbackAvatar(c){
   const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='108' height='108'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='hsl(${hue},75%,42%)'/><stop offset='1' stop-color='hsl(${hue2},80%,26%)'/></linearGradient></defs><rect width='108' height='108' fill='url(#g)'/><circle cx='82' cy='24' r='26' fill='rgba(255,255,255,.16)'/><text x='54' y='72' font-family='Arial,sans-serif' font-size='52' font-weight='900' fill='#fff' text-anchor='middle'>${letter}</text></svg>`;
   return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg);
 }
+// Server-side pfp cache: IPFS pfps take 4-8s (or fail) on the phone, so the
+// worker fetches the real image once and serves it from /api/img/<mint>.
+// Until then the row shows the generated avatar, never a blank or '?'.
+const imgCache=new Map(); let imgBytes=0;
+async function cacheImage(c){
+  if(!c.image||imgCache.has(c.mint)||c.imgBusy)return;
+  if(c.imgNext&&Date.now()<c.imgNext)return;
+  c.imgBusy=true; c.imgTries=(c.imgTries||0)+1;
+  const cid=ipfsCid(c.image);
+  const urls=(cid?GATEWAYS.map(g=>g+cid):[c.image]).filter(u=>/^https:\/\//.test(u));
+  try{
+    const got=await Promise.any(urls.map(async u=>{
+      const r=await fetch(u,{headers:{'User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(15000)});
+      if(!r.ok)throw new Error(r.status);
+      const type=r.headers.get('content-type')||'';
+      const buf=Buffer.from(await r.arrayBuffer());
+      if(buf.length<100||buf.length>4000000)throw new Error('size');
+      if(!type.startsWith('image/')&&!/^\x89PNG|^\xff\xd8|GIF8|RIFF/.test(buf.toString('latin1',0,8)))throw new Error('not image');
+      return{buf,type:type.startsWith('image/')?type:'image/png'};}));
+    imgCache.set(c.mint,got); imgBytes+=got.buf.length;
+    while(imgBytes>40000000&&imgCache.size>1){const k=imgCache.keys().next().value;imgBytes-=imgCache.get(k).buf.length;imgCache.delete(k)}
+    push('coins',coinsSnapshot());
+  }catch{c.imgNext=Date.now()+Math.min(30000,3000*c.imgTries)}
+  c.imgBusy=false;
+}
 let metaInFlight=0;
 async function fetchMeta(c){
   if(!c.uri||c.metaBusy||metaInFlight>=14||(c.image&&c.name&&c.symbol))return;
@@ -137,13 +220,15 @@ async function fetchMeta(c){
     const j=await Promise.any(urls.map(async u=>{
       const r=await fetch(u,{headers:{'User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(12000)});
       if(!r.ok)throw new Error(r.status); return r.json();}));
-    if(j.name&&!c.name)c.name=String(j.name).slice(0,80);
-    if(j.symbol&&!c.symbol)c.symbol=String(j.symbol).slice(0,20);
-    const img=j.image||j.image_url||null; if(img)c.image=imgUrl(img);
+    const clean=v=>v&&!String(v).includes('...')?String(v).trim():null;
+    if(clean(j.name)&&!c.name)c.name=clean(j.name).slice(0,80);
+    if(clean(j.symbol)&&!c.symbol)c.symbol=clean(j.symbol).slice(0,20);
+    const img=j.image||j.image_url||j.img||j.picture||j.logo||j.icon||null;
+    if(img&&!c.image){c.image=imgUrl(img);cacheImage(c)}
   }catch{}
   c.metaBusy=false; metaInFlight--;
   if(!c.image)c.metaNext=Date.now()+Math.min(15000,1500*c.metaTries); // retry, IPFS pinning lags launch
-  else push('coins',coinsSnapshot());
+  push('coins',coinsSnapshot());
 }
 function coinFor(a){
   if(!a.mint)return null;
@@ -152,7 +237,7 @@ function coinFor(a){
     firstSeen:a.at,lastSeen:a.at,launchAt:a.type==='launch'?a.at:null,buys:0,sells:0,txns:0,
     volSol:0,buySol:0,sellSol:0,maxSol:0,whales:0,devMoves:0,bundles:0,makers:new Set(),
     mcap:null,mcapFirst:null,mcapHist:[],holders:null,lastType:a.type,lastSol:a.sol,enrichedAt:0};
-    coins.set(a.mint,c); enrichQueue.add(a.mint); if(c.uri)fetchMeta(c);}
+    coins.set(a.mint,c); enrichQueue.add(a.mint); if(c.uri)fetchMeta(c); scheduleEnrich();}
   return c;
 }
 function aggregate(a){
@@ -165,26 +250,50 @@ function aggregate(a){
   if(a.signer)c.makers.add(a.signer);
   if(a.type==='buy'||a.type==='sell'){c.txns++;
     if(a.type==='buy'){c.buys++;c.buySol+=a.sol||0}else{c.sells++;c.sellSol+=a.sol||0}
-    c.volSol+=a.sol||0; c.maxSol=Math.max(c.maxSol,a.sol||0);}
+    c.volSol+=a.sol||0; c.maxSol=Math.max(c.maxSol,a.sol||0);
+    // Trade-price mcap fallback until bonding-curve reserves land.
+    const tok=Number(a.tokenAmount||0)/1e6;
+    if(a.sol>0&&tok>0){const m=(a.sol/tok)*1e9;
+      if(m>1&&m<1000000)c.mcapSolTrade=m;}}
   if(a.flags.includes('whale'))c.whales++;
   if(a.flags.includes('dev-move'))c.devMoves++;
   if(a.flags.includes('bundle'))c.bundles++;
   if(coins.size>600){const old=[...coins.values()].sort((x,y)=>x.lastSeen-y.lastSeen).slice(0,200);
     for(const o of old)coins.delete(o.mint);}
 }
+const realName=v=>!!v&&!String(v).includes('...')&&!/^[1-9A-HJ-NP-Za-km-z]{6,}pump$/.test(String(v));
+function noteMcapSol(c,m){
+  if(!c.mcapSolFirst)c.mcapSolFirst=m;
+  const usd=solUsd?m*solUsd:null;
+  if(usd&&c.mcapHist[c.mcapHist.length-1]!==usd){c.mcapHist.push(usd);c.mcapHist=c.mcapHist.slice(-40)}
+}
 function coinView(c){
-  const pct=(c.mcap&&c.mcapFirst)?(c.mcap-c.mcapFirst)/c.mcapFirst*100:null;
-  return{mint:c.mint,name:c.name,symbol:c.symbol,image:c.image||fallbackAvatar(c),hasPfp:!!c.image,creator:c.creator,
+  // Market cap every row: bonding-curve reserves first, trade price fallback,
+  // launch seed (fresh curve starts ~27.95 SOL) last. Never a dash.
+  const mcapSol=c.mcapSolCurve??c.mcapSolTrade??(c.launchAt?27.95:null);
+  const mcap=mcapSol!=null&&solUsd?mcapSol*solUsd:c.mcap;
+  const pct=(mcapSol&&c.mcapSolFirst)?(mcapSol-c.mcapSolFirst)/c.mcapSolFirst*100:null;
+  const cached=imgCache.has(c.mint);
+  return{mint:c.mint,name:c.name,symbol:c.symbol,
+    image:cached?'/api/img/'+c.mint:fallbackAvatar(c),hasPfp:cached,creator:c.creator,
     firstSeen:c.firstSeen,lastSeen:c.lastSeen,launchAt:c.launchAt,buys:c.buys,sells:c.sells,txns:c.txns,
     volSol:+c.volSol.toFixed(3),netSol:+(c.buySol-c.sellSol).toFixed(3),maxSol:c.maxSol,
     whales:c.whales,devMoves:c.devMoves,bundles:c.bundles,makers:c.makers.size,
-    mcap:c.mcap,pct:pct==null?null:+pct.toFixed(1),holders:c.holders,
+    mcap:mcap??null,mcapSol:mcapSol??null,
+    bondingPct:c.bondingPct??(c.launchAt?0:null),complete:!!c.complete,
+    pct:pct==null?null:+pct.toFixed(1),holders:c.holders,
     mcapHist:c.mcapHist.slice(-40),lastType:c.lastType,lastSol:c.lastSol};
 }
 function coinsSnapshot(){
-  return[...coins.values()].sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,120).map(coinView);
+  // A coin only appears once its real name AND ticker are known. Mint-address
+  // placeholders never render; unresolved coins stay in enrichment (some mint
+  // accounts are missing/lagging in Blood state) and surface when resolved.
+  return[...coins.values()]
+    .filter(c=>realName(c.name)&&realName(c.symbol)&&(c.mcapSolCurve!=null||c.launchAt))
+    .sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,120).map(coinView);
 }
-let enrichBusy=false;
+let enrichBusy=false,enrichTimer=null;
+function scheduleEnrich(){if(enrichTimer)return;enrichTimer=setTimeout(()=>{enrichTimer=null;enrichCoins().catch(()=>{})},250)}
 async function enrichCoins(){
   if(enrichBusy)return; // overlapping cycles hammered the Blood node and dropped responses
   enrichBusy=true;
@@ -217,13 +326,57 @@ async function enrichCoins(){
       });
     }catch{for(const c of chunk)c.metaAcctAt=now-3000} // retry soon, node drops big replies
   }));
+  // 2b) Legacy SPL mints have no tokenMetadata extension: name/ticker/URI live
+  // in the Metaplex metadata PDA. Also covers mints Blood returns null for.
+  const needPda=[...coins.values()]
+    .filter(c=>(!c.name||!c.symbol)&&now-(c.pdaAt||0)>4000)
+    .sort(byPulse).slice(0,60);
+  const pdaChunks=[];for(let i=0;i<needPda.length;i+=10)pdaChunks.push(needPda.slice(i,i+10));
+  await Promise.all(pdaChunks.map(async chunk=>{
+    for(const c of chunk){c.pdaAt=now;if(!c.pda)c.pda=metadataPda(c.mint)}
+    try{
+      const r=await rpc('getMultipleAccounts',[chunk.map(c=>c.pda),{encoding:'base64'}]);
+      (r?.value||[]).forEach((v,j)=>{
+        const c=chunk[j]; if(!v?.data?.[0])return;
+        const md=parseMetaplex(Buffer.from(v.data[0],'base64'));
+        if(!md)return;
+        if(md.name&&!c.name)c.name=md.name;
+        if(md.symbol&&!c.symbol)c.symbol=md.symbol;
+        if(md.uri&&!c.uri){c.uri=md.uri;fetchMeta(c)}
+        else if(c.uri&&!c.image)fetchMeta(c);
+      });
+    }catch{for(const c of chunk)c.pdaAt=now-3000}
+  }));
+  // 2c) Bonding-curve reserves for market cap + bonding % on every row.
+  fetchSolUsd();
+  const needCurve=[...coins.values()]
+    .filter(c=>realName(c.name)&&realName(c.symbol)&&now-(c.curveAt||0)>(c.mcapSolCurve?10000:2000))
+    .sort(byPulse).slice(0,120);
+  const curveChunks=[];for(let i=0;i<needCurve.length;i+=10)curveChunks.push(needCurve.slice(i,i+10));
+  await Promise.all(curveChunks.map(async chunk=>{
+    for(const c of chunk){c.curveAt=now;if(!c.curve)c.curve=bondingCurvePda(c.mint)}
+    try{
+      const r=await rpc('getMultipleAccounts',[chunk.map(c=>c.curve),{encoding:'base64'}]);
+      (r?.value||[]).forEach((v,j)=>{
+        const c=chunk[j]; if(!v?.data?.[0])return;
+        const bc=parseBondingCurve(Buffer.from(v.data[0],'base64'));
+        if(!bc)return;
+        c.mcapSolCurve=bc.mcapSol;c.bondingPct=+bc.bondingPct.toFixed(1);c.complete=bc.complete;
+        if(bc.creator&&!c.creator){c.creator=bc.creator;state.creators.set(c.mint,bc.creator)}
+        noteMcapSol(c,bc.mcapSol);
+      });
+    }catch{for(const c of chunk)c.curveAt=now-6000}
+  }));
+  // 2d) Cache real pfps server-side for visible coins, top Pulse first.
+  for(const c of[...coins.values()].filter(c=>c.image&&!imgCache.has(c.mint)).sort(byPulse).slice(0,24))cacheImage(c);
+  push('coins',coinsSnapshot());
   // 3) getAsset only for mcap/holders/creator on the most visible coins, small batches.
   const fresh=[...enrichQueue].slice(0,20);
   for(const m of fresh)enrichQueue.delete(m);
   const visible=[...coins.values()]
     .filter(c=>now-c.lastSeen<600000&&(c.mcap==null||now-c.enrichedAt>20000)&&now-c.enrichedAt>6000)
     .sort(byPulse).slice(0,20).map(c=>c.mint);
-  const mints=[...new Set([...visible,...fresh])].slice(0,25);
+  const mints=[...new Set([...visible,...fresh])].slice(0,12);
   if(mints.length){
     const assets=await rpcBatch(mints.map(m=>['getAsset',[m]]),5);
     await Promise.all(assets.map(async(asset,i)=>{
@@ -241,7 +394,7 @@ async function enrichCoins(){
         if(!c.mcapFirst)c.mcapFirst=f.market_cap_usd;
         if(c.mcapHist[c.mcapHist.length-1]!==f.market_cap_usd){c.mcapHist.push(f.market_cap_usd);c.mcapHist=c.mcapHist.slice(-40)}}
       const linkImg=asset.content?.links?.image||asset.content?.files?.[0]?.uri||null;
-      if(linkImg&&!c.image)c.image=imgUrl(linkImg);
+      if(linkImg&&!c.image){c.image=imgUrl(linkImg);cacheImage(c)}
       if(!c.image&&asset.content?.json_uri&&!c.uri){c.uri=asset.content.json_uri;fetchMeta(c)}
     }));
   }
@@ -258,7 +411,7 @@ function makeAlert(sig,slot,status,tx,extraFlags=[]){
   if(parsed.sol>=state.whaleSol&&(parsed.type==='buy'||parsed.type==='sell'))flags.push('whale');
   return{signature:sig,slot,blockTime:tx.blockTime||null,status,type:parsed.type,via,
     name:parsed.name||null,symbol:parsed.symbol||null,uri:parsed.uri||null,mint,signer,creator:creator||null,
-    sol:parsed.sol??null,solLabel:parsed.solLabel||null,ixName:parsed.ixName||null,bundle:1,flags,
+    sol:parsed.sol??null,solLabel:parsed.solLabel||null,tokenAmount:parsed.tokenAmount||null,ixName:parsed.ixName||null,bundle:1,flags,
     latencySlots:state.slot?Math.max(0,state.slot-slot):null,at:Date.now()};
 }
 function emit(alerts){
@@ -347,6 +500,12 @@ const server=http.createServer(async(req,res)=>{
     if(j.remove)state.watch=state.watch.filter(a=>a!==j.remove);
     if(j.whaleSol>0)state.whaleSol=Number(j.whaleSol);
     pollWatch();return json({watch:state.watch,whaleSol:state.whaleSol})}
+  if(u.pathname.startsWith('/api/img/')){const mint=u.pathname.split('/')[3];
+    const hit=imgCache.get(mint);
+    if(hit){res.writeHead(200,{'Content-Type':hit.type,'Cache-Control':'public,max-age=3600'});return res.end(hit.buf)}
+    const c=coins.get(mint);
+    const svg=c?decodeURIComponent(fallbackAvatar(c).split(',')[1]):'';
+    res.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'no-cache'});return res.end(svg)}
   if(u.pathname.startsWith('/api/holders/')){const mint=u.pathname.split('/')[3];
     try{const r=await fetch(`https://node.bloodclient.app/state/holders/${mint}`,{signal:AbortSignal.timeout(20000)});return json(await r.json(),r.status)}catch(e){return json({error:String(e)},502)}}
   if(u.pathname==='/api/rpc'&&req.method==='POST'){let body='';for await(const c of req)body+=c;const j=JSON.parse(body||'{}');
@@ -360,5 +519,5 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   server.listen(PORT,()=>console.log('BloodPulse http://localhost:'+PORT));
-  connectWS(); setInterval(pollWatch,8000); setInterval(()=>{enrichCoins().catch(()=>{})},1500); setInterval(()=>push('coins',coinsSnapshot()),5000); setInterval(()=>push('health',health()),5000);
+  connectWS(); fetchSolUsd(); setInterval(pollWatch,8000); setInterval(()=>{enrichCoins().catch(()=>{})},1500); setInterval(()=>push('coins',coinsSnapshot()),5000); setInterval(()=>push('health',health()),5000);
 }
