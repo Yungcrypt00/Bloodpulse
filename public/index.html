@@ -360,6 +360,12 @@ button .ripple,.tab.on .ripple{background:rgba(244,239,230,.15)}
 @media(max-width:640px){.spark{width:96px;height:32px}.statgrid{grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr) minmax(0,.85fr)}}
 @media(prefers-reduced-motion:reduce){button,.tab,.row{transition:none!important}button:active,.tab:active,.row:active{transform:none}.ripple{display:none!important;animation:none!important}}
 </style>
+<style id="global-touch-ripple">
+.touch-ripple{position:fixed;z-index:9999;width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:50%;pointer-events:none;background:rgba(180,35,24,.20);border:2px solid rgba(180,35,24,.55);box-shadow:0 0 0 10px rgba(180,35,24,.10),inset 0 0 34px rgba(180,35,24,.16);opacity:0;transform:scale(.12);animation:touchRipple .62s cubic-bezier(.16,.84,.44,1) forwards;will-change:transform,opacity}
+.touch-ripple::after{content:"";position:absolute;inset:38%;border-radius:50%;background:rgba(180,35,24,.28)}
+@keyframes touchRipple{0%{opacity:.95;transform:scale(.12)}55%{opacity:.55}100%{opacity:0;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.touch-ripple{display:none!important;animation:none!important}}
+</style>
 </head><body><a class="skip" href="#list">Skip to coins</a>
 <header>
 <div class="hrow"><div class="logo" aria-hidden="true"><i class="fa-solid fa-droplet"></i></div><div><h1>Blood<span>Pulse</span></h1><div class="tag">Live memecoin pulse, read from the block itself</div></div>
@@ -813,19 +819,18 @@ es.addEventListener('alert',e=>{const a=JSON.parse(e.data);alerts.unshift(a);ale
 es.addEventListener('health',e=>{const h=JSON.parse(e.data);$('liveTxt').textContent=h.connected?'live · lag '+(h.feedLag??'?')+' slots':'reconnecting'});
 load();setInterval(load,30000);setInterval(render,30000);setInterval(refreshAlertTable,5000);
 </script>
-<script>
+
+<script id="global-touch-ripple-script">
 (function(){
- if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ var reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
  document.addEventListener('pointerdown',function(e){
-  var host=e.target.closest('button,.tab,a.btn,a.launch');
-  if(!host||host.disabled)return;
-  var r=host.getBoundingClientRect(),d=Math.max(r.width,r.height)*2;
-  var s=document.createElement('span');s.className='ripple';
-  s.style.width=s.style.height=d+'px';
-  s.style.left=(e.clientX-r.left-d/2)+'px';s.style.top=(e.clientY-r.top-d/2)+'px';
-  host.appendChild(s);
-  s.addEventListener('animationend',function(){s.remove()});
-  setTimeout(function(){s.remove()},450);
+  if(reduce.matches||e.isPrimary===false||(e.pointerType==='mouse'&&e.button!==0))return;
+  var s=document.createElement('span');
+  s.className='touch-ripple';s.setAttribute('aria-hidden','true');
+  s.style.left=e.clientX+'px';s.style.top=e.clientY+'px';
+  document.body.appendChild(s);
+  s.addEventListener('animationend',function(){s.remove()},{once:true});
+  setTimeout(function(){s.remove()},750);
  },{passive:true});
 })();
 </script>
