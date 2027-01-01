@@ -83,46 +83,73 @@ body{font-size:16px}.btn,.launch{min-height:48px}.btn:active,.launch:active{tran
 .skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;z-index:99;background:#191210;color:#fffaf0;padding:10px 14px;border-radius:999px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<style id="v3">
-:root{--bg:#050203;--red:#ff1e42;--red2:#ff6b35;--txt:#fff5f2;--mut:#c9a7ad;--line:rgba(255,90,110,.22)}
-*{font-family:'Space Grotesk',system-ui,sans-serif}
-body{background:#050203!important;color:var(--txt)!important;background-image:radial-gradient(700px 420px at 85% -80px,rgba(255,30,66,.42),transparent 60%),radial-gradient(600px 400px at 0% 30%,rgba(255,107,53,.14),transparent 60%),linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px)!important;background-size:auto,auto,44px 44px,44px 44px!important}
-h1,h2,.brand,.mcap,.stat b{font-family:'Unbounded',sans-serif!important}
-.mono,.tick,.tk,.sub2,.live{font-family:'JetBrains Mono',monospace!important}
-@keyframes floaty{0%,100%{transform:translateY(0) rotate(1deg)}50%{transform:translateY(-12px) rotate(-.5deg)}}
-@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
-@keyframes ecg{to{stroke-dashoffset:-600}}
-@keyframes shine{to{background-position:200% center}}
+
+
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style id="studio">
+:root{--paper:#f4efe6;--paper2:#ece3d3;--ink:#211a15;--mut:#6f6156;--red:#b42318;--line:#d8cbb6;--card:#fbf7ee}
+*{font-family:'Instrument Sans',sans-serif;border-radius:3px!important;box-shadow:none!important}
+body{background:var(--paper)!important;color:var(--ink)!important;font-size:16.5px;line-height:1.6}
+h1,h2,h3,.brand{font-family:'Fraunces',serif!important;font-weight:600;letter-spacing:-.02em}
+.eyebrow,.tag,.live,.tick,.tk,.sub2,.cols{font-family:'IBM Plex Mono',monospace!important}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+main,header{animation:fade .5s ease both}
+a,button,.card,.step,.row,.coin,.tab{transition:background .18s ease,color .18s ease,border-color .18s ease}
+:focus-visible{outline:2px solid var(--red);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<style id="v3l">
-header{background:rgba(5,2,3,.78)!important;border-bottom:1px solid var(--line)!important}header:before{display:none!important}
-.brand{font-size:20px!important;letter-spacing:0}.brand span{background:linear-gradient(90deg,#ff1e42,#ff6b35,#ff1e42);background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 3s linear infinite}
-.logo{border-radius:50%!important;animation:floaty 4s ease-in-out infinite}
-.tape{background:linear-gradient(90deg,#ff1e42,#ff6b35)!important;color:#fff!important;font-family:'Unbounded';font-size:12px;transform:rotate(-1deg) scale(1.02)}
-.hero{padding:76px 0 54px!important}
-.eyebrow{color:#ff8fa3!important;border:1px solid var(--line);display:inline-block;padding:8px 14px;border-radius:999px;background:rgba(255,30,66,.1)}
-h1{font-size:clamp(42px,7.2vw,84px)!important;line-height:1.04!important;letter-spacing:-1px!important;text-transform:uppercase;animation:rise .7s both}
-h1 em{background:linear-gradient(90deg,#ff1e42,#ff6b35,#ffd166,#ff1e42);background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent!important;font-style:normal!important;animation:shine 3.5s linear infinite}
-.lead{color:#e8cdd2!important;font-size:19px!important;animation:rise .7s .1s both}
-.btn{background:linear-gradient(90deg,#ff1e42,#ff6b35)!important;border:0!important;border-radius:999px!important;box-shadow:0 14px 44px rgba(255,30,66,.5)!important;padding:17px 30px!important;transition:.2s}.btn:hover{transform:translateY(-3px) scale(1.02)}
-.btn.ghost{background:rgba(255,255,255,.06)!important;color:#fff!important;border:1px solid var(--line)!important;box-shadow:none!important;backdrop-filter:blur(8px)}
-.preview{background:rgba(22,7,11,.72)!important;border:1px solid var(--line)!important;border-radius:28px!important;box-shadow:0 40px 100px rgba(255,30,66,.28)!important;backdrop-filter:blur(16px);animation:floaty 6s ease-in-out infinite;color:#fff!important}
-.stat{background:rgba(255,255,255,.05)!important;border:1px solid var(--line)!important;border-radius:18px!important}.stat b{font-size:19px}
-.coin{border-top:1px solid rgba(255,255,255,.08)!important;padding:13px 6px!important;border-radius:16px;transition:.2s}.coin:hover{background:rgba(255,30,66,.12);transform:translateX(5px)}
-.coin img{border-radius:50%!important;border:2px solid rgba(255,90,110,.55)}
-section{border-top:1px solid rgba(255,255,255,.07)!important}
-h2{font-size:clamp(28px,4.6vw,46px)!important;text-transform:uppercase;line-height:1.15}
-.sub,.card p,.step p,footer,details p{color:#c9a7ad!important}
-.card,.step,details,table{background:rgba(255,255,255,.045)!important;border:1px solid var(--line)!important;border-radius:24px!important;box-shadow:none!important;color:#fff;transition:.25s}
-.card:hover,.step:hover{transform:translateY(-7px) rotate(-.4deg);border-color:rgba(255,30,66,.65);box-shadow:0 24px 60px rgba(255,30,66,.25)}
-.card .ic{background:linear-gradient(135deg,#ff1e42,#ff6b35)!important;color:#fff!important;border:0!important;border-radius:16px!important;width:54px!important;height:54px!important;font-size:22px!important}
-.num{background:linear-gradient(135deg,#ff1e42,#ff6b35)!important;font-family:'Unbounded'!important}
-th,td{border-bottom:1px solid rgba(255,255,255,.08)!important;color:#fff}
-.final{background:linear-gradient(135deg,rgba(255,30,66,.32),rgba(255,107,53,.14))!important;border:1px solid var(--line)!important;border-radius:32px!important;box-shadow:0 40px 100px rgba(255,30,66,.25)!important}
-footer{border-top:1px solid var(--line)!important}
-.ecg{width:100%;height:54px;margin:18px 0 4px}.ecg polyline{fill:none;stroke:#ff1e42;stroke-width:3;stroke-linejoin:round;stroke-dasharray:600;filter:drop-shadow(0 0 8px #ff1e42);animation:ecg 3.2s linear infinite}
+<style id="studio-l">
+.wrap{max-width:1180px;padding:0 28px}
+header{background:var(--paper)!important;border-bottom:1px solid var(--ink)!important}header:before{display:none!important}
+.logo{background:var(--red)!important;border:0!important;width:38px;height:38px}
+.brand{font-size:25px}.brand span{color:var(--red)}
+.launch{background:transparent!important;color:var(--ink)!important;border:1px solid var(--ink);padding:10px 18px}
+.tape{background:var(--ink)!important;color:var(--paper)!important;font-family:'IBM Plex Mono';font-size:12px;letter-spacing:.08em;padding:9px 0;transform:none}
+.hero{grid-template-columns:1.35fr .65fr;gap:70px;padding:104px 0 88px;align-items:start}
+.hero>div:first-child{padding-top:36px}
+.eyebrow{color:var(--red)!important;font-size:11.5px;letter-spacing:.14em}
+h1{font-size:clamp(48px,6.4vw,86px)!important;line-height:.98!important;margin:22px 0 26px}
+h1 em{color:var(--red)!important;font-style:italic!important}
+.lead{color:var(--mut)!important;font-size:19px;max-width:560px}
+.btn{background:var(--ink)!important;color:var(--paper)!important;padding:15px 26px;font-weight:600}
+.btn:hover{background:var(--red)!important;transform:none}
+.btn.ghost{background:transparent!important;color:var(--ink)!important;border:1px solid var(--ink)!important}
+.note{color:var(--mut)}
+.preview{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--ink)!important;padding:26px;margin-top:92px;transform:none}
+.phead{border-bottom:1px solid var(--line);padding-bottom:14px}
+.live{color:var(--mut);font-size:12px}.dot{color:#2e7d32}
+.stats{grid-template-columns:1fr 1fr 1fr;gap:0;border-bottom:1px solid var(--line)}
+.stat{background:transparent!important;border:0!important;border-right:1px solid var(--line);padding:16px 8px;text-align:left}
+.stat:last-child{border-right:0}.stat b{font-family:'Fraunces';font-size:28px}.stat span{color:var(--mut)}
+.stat i{color:var(--red)}
+.coin{border-top:1px solid var(--line)!important;padding:14px 2px}
+.coin:hover{background:var(--paper2);transform:none}
+.coin img{border-radius:50%!important;width:46px;height:46px}
+.coin .tk,.coin .pc{color:var(--mut)}.coin .mc{font-family:'Fraunces';font-size:19px}
+section{border-top:1px solid var(--line)!important;padding:84px 0}
+section:nth-of-type(odd){padding-left:9%}
+h2{font-size:clamp(34px,4.4vw,54px)!important;line-height:1.05;max-width:680px}
+.sub{color:var(--mut)!important;max-width:620px}
+.grid{grid-template-columns:repeat(12,1fr);gap:18px;margin-top:44px}
+.card{grid-column:span 4;background:transparent!important;border:0!important;border-top:2px solid var(--ink)!important;padding:24px 6px 8px}
+.card:nth-child(2){grid-column:5/span 4;margin-top:44px}
+.card:nth-child(3){grid-column:9/span 4}
+.card:nth-child(5){margin-top:36px}
+.card:hover{transform:none;border-top-color:var(--red)}
+.card .ic{background:transparent!important;border:0!important;color:var(--red)!important;width:auto;height:auto;font-size:22px;justify-content:start;margin-bottom:18px}
+.card h3{font-size:23px}.card p,.step p{color:var(--mut)!important}
+.steps{grid-template-columns:1.2fr .9fr 1.1fr;gap:44px;margin-top:48px}
+.step{background:transparent!important;border:0!important;border-left:1px solid var(--line)!important;padding:6px 0 6px 24px}
+.step:nth-child(2){margin-top:52px}.num{background:transparent!important;color:var(--red)!important;font-family:'Fraunces';font-size:34px;width:auto;height:auto;justify-content:start}
+table{background:transparent!important;border:0!important;border-top:2px solid var(--ink)}
+th{font-family:'Fraunces';font-size:21px}th,td{border-bottom:1px solid var(--line)!important;padding:17px 12px;color:var(--ink)}
+details{background:transparent!important;border:0!important;border-top:1px solid var(--line)!important;padding:20px 2px}
+summary{font-family:'Fraunces';font-size:20px;font-weight:600}
+.final{background:var(--ink)!important;color:var(--paper)!important;padding:76px 28px;margin:30px 0 90px;text-align:left}
+.final h2{max-width:760px}.final .sub{color:#cbbfab!important}
+.final .btn{background:var(--paper)!important;color:var(--ink)!important}
+footer{border-top:1px solid var(--ink)!important;color:var(--mut)!important;padding:30px 0 48px}
+@media(max-width:860px){.wrap{padding:0 20px}.hero{grid-template-columns:1fr;gap:20px;padding:56px 0}.hero>div:first-child{padding-top:0}.preview{margin-top:24px}section{padding:56px 0}section:nth-of-type(odd){padding-left:0}.grid,.steps{grid-template-columns:1fr}.card,.card:nth-child(2),.card:nth-child(3){grid-column:auto;margin-top:0}.step:nth-child(2){margin-top:0}}
 </style></head><body><a class="skip" href="#how">Skip to how it works</a>
 <header><div class="wrap hrow"><div class="logo" aria-hidden="true"><i class="fa-solid fa-droplet"></i></div><div class="brand">Blood<span>Pulse</span></div><a class="launch" href="/app">Launch app <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></header>
 <div class="tape" aria-hidden="true"><span>CREATOR SELLING? &nbsp;·&nbsp; BOTS FAKING HYPE? &nbsp;·&nbsp; WHALE MOVING? &nbsp;·&nbsp; ONLY COINS ABOVE $5K &nbsp;·&nbsp; PLAIN WORDS, LIVE PROOF &nbsp;·&nbsp; CREATOR SELLING? &nbsp;·&nbsp; BOTS FAKING HYPE? &nbsp;·&nbsp; WHALE MOVING? &nbsp;·&nbsp; ONLY COINS ABOVE $5K &nbsp;·&nbsp; PLAIN WORDS, LIVE PROOF &nbsp;·&nbsp;</span></div><main class="wrap">
@@ -131,7 +158,7 @@ footer{border-top:1px solid var(--line)!important}
 <div class="eyebrow"><i class="fa-solid fa-satellite-dish" aria-hidden="true"></i>Live memecoin warning system</div>
 <h1>New coins launch every minute. <em>Many are traps.</em></h1>
 <p class="lead">Some creators secretly buy most of their own coin, fake the hype with bots, then dump on buyers and disappear. BloodPulse watches live and warns you in plain language, so you can spot danger early and find real momentum.</p>
-<svg class="ecg" viewBox="0 0 600 54" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,27 90,27 115,27 130,8 148,46 162,27 260,27 285,27 300,4 320,50 335,27 450,27 475,27 490,10 508,44 522,27 600,27"/></svg><div class="ctas"><a class="btn" href="/app">Launch app <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a><a class="btn ghost" href="#how"><i class="fa-solid fa-circle-play" aria-hidden="true"></i>How it works</a></div>
+<div class="ctas"><a class="btn" href="/app">Launch app <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a><a class="btn ghost" href="#how"><i class="fa-solid fa-circle-play" aria-hidden="true"></i>How it works</a></div>
 <p class="note"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>Alerts only. No trading, no custody, no signing. Connect wallet is read-only.</p>
 </div>
 <div class="preview" aria-label="Live preview">
