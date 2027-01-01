@@ -74,22 +74,41 @@ button:disabled{opacity:.55}button.dbtn.on{background:var(--red);color:#fff;bord
 #detailBox.show{display:block}#detailBox h4{margin:0 0 6px;font-size:15px}
 #detailBox .row2{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid #1d0d16}
 #detailBox p{margin:7px 0}
+.walletright{margin-left:auto;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#walletBtn{border-radius:999px;padding:8px 14px;font-size:13px;min-height:36px;white-space:nowrap}
+#walletBtn.connected{background:#1d0e14;border:1px solid #4a1622;color:var(--txt)}
+#walletBtn .wdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--grn);margin-right:6px}
+@media(max-width:560px){.tag{display:none}#coinCount{display:none}.live{font-size:10.5px}}
+#walletModal{position:fixed;inset:0;z-index:12;background:rgba(3,1,4,.72);display:none;align-items:flex-end;justify-content:center}
+#walletModal.open{display:flex}
+.wsheet{background:#140810;border-top:1px solid #4a1622;border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));width:100%;max-width:560px;max-height:86vh;overflow:auto}
+.wopt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#1d0e14;border:1px solid #4a1622;color:var(--txt);border-radius:14px;padding:13px 14px;margin:8px 0;font-size:15px}
+.wopt img{width:30px;height:30px;border-radius:9px}
+.wopt .wgo{margin-left:auto;color:var(--mut);font-size:12px;font-weight:700}
+a.wopt{text-decoration:none;box-sizing:border-box}
+.wnote{color:var(--mut);font-size:13px;line-height:1.6;margin:10px 0}
+.werr{color:#ff6b85;font-size:13px;line-height:1.5;margin:8px 0;display:none}
+.watchrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #1d0d16}
+.watchrow .mono{flex:1}
+.watchrow button{padding:5px 10px;min-height:30px;font-size:12px}
 </style></head><body>
 <header>
 <div class="hrow"><div class="logo">🩸</div><div><h1>Blood<span>Pulse</span></h1><div class="tag">Live memecoin pulse, read from the block itself</div></div>
-<div class="live"><span class="dot"></span><span id="liveTxt">connecting</span><br><span id="coinCount"></span></div></div>
+<div class="walletright"><div class="live"><span class="dot"></span><span id="liveTxt">connecting</span><br><span id="coinCount"></span></div>
+<button id="walletBtn" onclick="openWallet()">Connect wallet</button></div></div>
 <nav class="tabs" id="tabs"></nav>
 </header>
 <main>
 <div class="cols"><span>Coin · session flow · $5K+ mcap only</span><span>Market cap · since first seen</span></div>
 <div id="list"><div class="empty">Listening to Blood Client live block feed…<br>Only coins above $5K market cap appear.</div></div>
-<div class="card" id="watchCard"><h3>Watchlist</h3><div class="sub">Add a wallet or mint. Its trades surface here and in alerts.</div>
+<div class="card" id="watchCard"><h3>Watchlist</h3><div class="sub" id="watchSub">Add a wallet or mint. Its trades surface here and in alerts. Connect your wallet and this list is saved for that wallet on this device.</div>
 <input id="watchInput" placeholder="Wallet or mint address" autocomplete="off"><button id="watchBtn" style="width:100%">Watch</button>
-<div id="watchList" class="mono"></div>
+<div id="watchList"></div>
 <label class="sub">Whale threshold (SOL)<input id="whale" type="number" value="5" min="0.1" step="0.5"></label></div>
 <footer>Alerts only: no trading, no custody.</footer>
 </main>
 <div id="drawer"><div class="grab"></div><div id="drawerBody"></div></div>
+<div id="walletModal" onclick="if(event.target===this)closeWallet()"><div class="wsheet"><div class="grab"></div><div id="walletBody"></div></div></div>
 <script>
 let coins=[],alerts=[],watch=[],tab='pulse',sel=null;
 const $=id=>document.getElementById(id);
@@ -98,6 +117,166 @@ const short=s=>s?s.slice(0,6)+'…'+s.slice(-4):'unknown';
 const tabs=[['pulse','Pulse'],['fresh','Fresh launches'],['movers','Movers'],['whales','Whales'],['dev','Dev watch'],['watch','Watchlist']];
 $('tabs').innerHTML=tabs.map(([k,l])=>`<button class="tab ${k===tab?'on':''}" data-t="${k}">${l}</button>`).join('');
 $('tabs').onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));render()}};
+// ---- Wallet connect (read-only) ----
+// BloodPulse only ever asks a wallet who you are. It never asks you to sign
+// a message or a transaction, and it never holds funds. Connecting saves your
+// watchlist for that wallet address on this device (localStorage).
+let wallet={address:null,name:null,kind:null,ref:null,off:null};
+const stdWallets=new Map();
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}};
+const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const watchKey=()=> 'bloodpulse:watch:'+(wallet.address||'guest');
+function loadWatch(){
+ watch=lsGet(watchKey(),[]);
+ if(wallet.address&&!watch.length){const guest=lsGet('bloodpulse:watch:guest',[]);
+  if(guest.length){watch=[...guest];saveWatch()}}
+ renderWatchList();
+}
+function saveWatch(){lsSet(watchKey(),watch)}
+function renderWatchList(){
+ const box=$('watchList');if(!box)return;
+ $('watchSub').textContent=wallet.address
+  ?`Saved for your wallet ${short(wallet.address)} on this device. Add a wallet or mint and its trades surface here and in alerts.`
+  :'Add a wallet or mint. Its trades surface here and in alerts. Connect your wallet and this list is saved for that wallet on this device.';
+ box.innerHTML=watch.length?watch.map(w=>`<div class="watchrow"><span class="mono">${short(w)}${w===wallet.address?' · you':''}</span>
+  <button class="ghost" onclick="removeWatch('${w}')">Remove</button></div>`).join('')
+  :'<div class="sub" style="margin-top:8px">Nothing watched yet.</div>';
+}
+window.removeWatch=addr=>{watch=watch.filter(w=>w!==addr);saveWatch();renderWatchList();render()};
+async function syncWatchToServer(){
+ // The server polls watched addresses for trades. Only public addresses are
+ // sent, never anything that can move funds. The list itself stays local.
+ for(const address of watch){try{await fetch('/api/watch',{method:'POST',
+  headers:{'Content-Type':'application/json'},body:JSON.stringify({address})})}catch{}}
+}
+async function addWatch(address){
+ if(!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address))throw new Error('That does not look like a Solana address');
+ if(!watch.includes(address)){watch.push(address);saveWatch();renderWatchList()}
+ await syncWatchToServer();render();
+}
+function walletOptions(){
+ const opts=[];
+ for(const w of stdWallets.values())opts.push({name:w.name,icon:w.icon,kind:'standard',ref:w});
+ const legacy=[['Phantom',window.phantom?.solana],['Solflare',window.solflare]];
+ for(const [name,provider] of legacy)
+  if(provider&&provider.connect&&!opts.some(o=>o.name.toLowerCase()===name.toLowerCase()))
+   opts.push({name,kind:'legacy',ref:provider});
+ const rank=n=>n.toLowerCase()==='phantom'?0:n.toLowerCase()==='solflare'?1:2;
+ return opts.sort((a,b)=>rank(a.name)-rank(b.name));
+}
+function setWallet(address,name,kind,ref){
+ if(wallet.off){try{wallet.off()}catch{}wallet.off=null}
+ wallet={address,name,kind,ref,off:null};
+ const btn=$('walletBtn');
+ if(address){btn.innerHTML=`<span class="wdot"></span>${short(address)}`;btn.classList.add('connected');
+  lsSet('bloodpulse:wallet',{name,address});
+  // First connect seeds your own wallet into your watchlist so your trades
+  // surface. Removing it later is respected (seeded flag).
+  const seedKey='bloodpulse:seeded:'+address;
+  loadWatch();
+  if(!lsGet(seedKey,false)){lsSet(seedKey,true);
+   if(!watch.includes(address)){watch.push(address);saveWatch()}}
+  renderWatchList();syncWatchToServer();
+ }else{btn.textContent='Connect wallet';btn.classList.remove('connected');
+  lsSet('bloodpulse:wallet',null);loadWatch()}
+ render();
+}
+function watchAccountChanges(opt){
+ if(opt.kind==='standard'){
+  const ev=opt.ref.features?.['standard:events'];
+  if(ev?.on)wallet.off=ev.on('change',({accounts})=>{
+   const a=accounts?.[0]?.address;
+   if(!a)setWallet(null,null,null,null);
+   else if(a!==wallet.address)setWallet(a,opt.name,opt.kind,opt.ref)});
+ }else if(opt.ref.on){
+  opt.ref.on('accountChanged',pk=>{
+   const a=pk?pk.toString():null;
+   if(!a)setWallet(null,null,null,null);
+   else if(a!==wallet.address)setWallet(a,opt.name,opt.kind,opt.ref)});
+  opt.ref.on('disconnect',()=>setWallet(null,null,null,null));
+ }
+}
+async function connectWallet(opt,silent=false){
+ let address=null;
+ if(opt.kind==='standard'){
+  const {accounts}=await opt.ref.features['standard:connect'].connect(silent?{silent:true}:undefined);
+  address=accounts?.[0]?.address;
+ }else{
+  const res=await opt.ref.connect(silent?{onlyIfTrusted:true}:undefined);
+  address=(res?.publicKey||opt.ref.publicKey)?.toString();
+ }
+ if(!address)throw new Error('Wallet did not share an address');
+ setWallet(address,opt.name,opt.kind,opt.ref);
+ watchAccountChanges(opt);
+ return address;
+}
+let autoTried=false;
+async function maybeAutoConnect(){
+ if(autoTried||wallet.address)return;
+ const saved=lsGet('bloodpulse:wallet',null);if(!saved?.name)return;
+ const opt=walletOptions().find(o=>o.name===saved.name);if(!opt)return;
+ autoTried=true;
+ try{await connectWallet(opt,true)}catch{/* stay disconnected, no prompt on load */}
+}
+function registerStd(w){
+ if(!w||!w.features?.['standard:connect'])return;
+ if(w.chains&&!w.chains.some(c=>String(c).startsWith('solana:')))return;
+ stdWallets.set(w.name,w);
+ if($('walletModal').classList.contains('open')&&!wallet.address)renderWalletSheet();
+ maybeAutoConnect();
+}
+window.addEventListener('wallet-standard:register-wallet',e=>{
+ try{typeof e.detail==='function'?e.detail({register:registerStd}):e.detail?.register?.(registerStd)}catch{}});
+try{window.dispatchEvent(new CustomEvent('wallet-standard:app-ready',{detail:{register:registerStd}}))}catch{}
+const browseLink=base=>base+encodeURIComponent(location.href)+'?ref='+encodeURIComponent(location.origin);
+function renderWalletSheet(err=''){
+ const body=$('walletBody');
+ if(wallet.address){
+  body.innerHTML=`<h3>Your wallet</h3>
+  <div class="wnote">Connected with ${esc(wallet.name||'your wallet')}. Read-only: BloodPulse never asks you to sign or send anything.</div>
+  <div class="mono">${esc(wallet.address)}</div>
+  <div class="wnote">Your watchlist (${watch.length} watched) is saved for this wallet on this device, so it is here when you come back.</div>
+  <div class="werr" ${err?'style="display:block"':''}>${esc(err)}</div>
+  <div class="btnrow"><button class="ghost" onclick="copyAddress(this)">Copy address</button>
+  <button onclick="disconnectWallet()">Disconnect</button></div>
+  <div class="btnrow"><button class="ghost" onclick="closeWallet()">Close</button></div>`;
+  return;
+ }
+ const opts=walletOptions();
+ const isMobile=/Android|iPhone|iPad/i.test(navigator.userAgent);
+ body.innerHTML=`<h3>Connect wallet</h3>
+ <div class="wnote">See your own trades and keep a watchlist saved for your wallet. Read-only: we only ask who you are. No signing, no sending, no custody, ever.</div>
+ <div class="werr" ${err?'style="display:block"':''}>${esc(err)}</div>
+ ${opts.length?opts.map((o,i)=>`<button class="wopt" onclick="pickWallet(${i})">
+   ${o.icon&&String(o.icon).startsWith('data:image')?`<img src="${o.icon}" alt="">`:''}
+   ${esc(o.name)}<span class="wgo">Connect</span></button>`).join('')
+  :`<div class="wnote">No Solana wallet found in this browser.${isMobile?' Open BloodPulse inside your wallet app instead:':' Install Phantom or Solflare, then come back.'}</div>
+   ${isMobile?`<a class="wopt" href="${browseLink('https://phantom.app/ul/browse/')}">Phantom<span class="wgo">Open in app</span></a>
+   <a class="wopt" href="${browseLink('https://solflare.com/ul/v1/browse/')}">Solflare<span class="wgo">Open in app</span></a>`
+   :`<a class="wopt" href="https://phantom.app" target="_blank" rel="noopener">Phantom<span class="wgo">Get it</span></a>
+   <a class="wopt" href="https://solflare.com" target="_blank" rel="noopener">Solflare<span class="wgo">Get it</span></a>`}`}
+ <div class="btnrow"><button class="ghost" onclick="closeWallet()">Not now</button></div>`;
+}
+window.openWallet=()=>{$('walletModal').classList.add('open');renderWalletSheet()};
+window.closeWallet=()=>$('walletModal').classList.remove('open');
+window.pickWallet=async i=>{
+ const opt=walletOptions()[i];if(!opt)return;
+ try{await connectWallet(opt);renderWalletSheet()}
+ catch(e){renderWalletSheet(e?.message==='User rejected the request.'
+  ?'You cancelled the connection. Nothing was shared.'
+  :'Could not connect: '+(e?.message||e))}
+};
+window.disconnectWallet=async()=>{
+ try{
+  if(wallet.kind==='standard')await wallet.ref?.features?.['standard:disconnect']?.disconnect();
+  else await wallet.ref?.disconnect?.();
+ }catch{}
+ setWallet(null,null,null,null);renderWalletSheet();
+};
+window.copyAddress=async btn=>{
+ try{await navigator.clipboard.writeText(wallet.address);btn.textContent='Copied ✓'}
+ catch{btn.textContent='Copy failed'}
+};
 const fmtUsd=v=>v==null?'—':v>=1e6?'$'+(v/1e6).toFixed(2)+'M':v>=1e5?'$'+(v/1e3).toFixed(1)+'K':'$'+Math.round(v).toLocaleString('en-US');
 const age=c=>{const t=c.launchAt||c.firstSeen;const s=Math.max(0,Math.round((Date.now()-t)/1000));
  const v=s<60?s+'s':s<3600?Math.round(s/60)+'m':Math.round(s/3600)+'h';return (c.launchAt?'':'~')+v};
@@ -330,19 +509,24 @@ window.detail=async(kind,btn)=>{
 window.watchMint=async btn=>{
  if(!sel)return;btn.disabled=true;btn.textContent='Watching…';
  try{
-   const j=await fetchJson('/api/watch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:sel.mint})});
-   watch=j.watch||watch;btn.textContent='Watching ✓';
-   $('watchList').innerHTML=watch.map(w=>short(w)).join('<br>');
+   await addWatch(sel.mint);btn.textContent='Watching ✓';
    const box=$('detailBox');box.className='show';
    box.innerHTML=`<h4>Watching ✓</h4><div class="sub">${esc(sel.name||sel.symbol)} trades will surface in the Watchlist tab and alerts.</div>`;
  }catch(e){btn.textContent='Watch this mint';const box=$('detailBox');box.className='show';box.innerHTML=`<h4>Watch failed</h4><div class="sub">${esc(e.message||e)}</div>`}
  btn.disabled=false;
 };
 async function load(){try{const s=await (await fetch('/api/state')).json();
- alerts=s.alerts;coins=s.coins||coins;watch=s.watch;
+ alerts=s.alerts;coins=s.coins||coins;
  $('liveTxt').textContent=s.health.connected?'live · lag '+(s.health.feedLag??'?')+' slots':'reconnecting';
- $('watchList').innerHTML=watch.map(w=>short(w)).join('<br>');render()}catch{}}
-$('watchBtn').onclick=async()=>{await fetch('/api/watch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:$('watchInput').value.trim(),whaleSol:Number($('whale').value)})});$('watchInput').value='';load()};
+ render()}catch{}}
+$('watchBtn').onclick=async()=>{
+ const address=$('watchInput').value.trim();if(!address)return;
+ try{await fetch('/api/watch',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({whaleSol:Number($('whale').value)})});
+  await addWatch(address);$('watchInput').value='';}
+ catch(e){$('watchSub').textContent=e.message||String(e)}};
+loadWatch();syncWatchToServer();maybeAutoConnect();
+setTimeout(maybeAutoConnect,1500);
 const es=new EventSource('/api/events');
 let renderQueued=false;
 es.addEventListener('coins',e=>{coins=JSON.parse(e.data);
