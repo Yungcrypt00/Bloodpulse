@@ -198,7 +198,7 @@ async function enrichCoins(){
   // getAccountInfo/getMultipleAccounts jsonParsed. getAsset alone returns
   // placeholder names and no image for non-launch coins, which left Pulse unnamed.
   const needMeta=[...coins.values()]
-    .filter(c=>(!c.name||!c.symbol||!c.uri)&&now-(c.metaAcctAt||0)>6000)
+    .filter(c=>(!c.name||!c.symbol||!c.uri)&&now-(c.metaAcctAt||0)>(c.name?6000:2500))
     .sort(byPulse).slice(0,60);
   const chunks=[];for(let i=0;i<needMeta.length;i+=10)chunks.push(needMeta.slice(i,i+10));
   await Promise.all(chunks.map(async chunk=>{
@@ -206,7 +206,7 @@ async function enrichCoins(){
     try{
       const r=await rpc('getMultipleAccounts',[chunk.map(c=>c.mint),{encoding:'jsonParsed'}]);
       (r?.value||[]).forEach((v,j)=>{
-        const c=chunk[j]; if(!v)return;
+        const c=chunk[j]; if(!v){c.metaAcctAt=now-1500;return} // Blood state can lag a real mint; retry in ~1s
         const exts=v.data?.parsed?.info?.extensions||[];
         const md=exts.find(e=>e.extension==='tokenMetadata')?.state;
         if(!md)return;
