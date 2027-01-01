@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BloodPulse - memecoin alerts from the block itself</title>
+<style>
+body{margin:0;background:#0a0507;color:#f5ecee;font-family:system-ui,sans-serif}
+header{padding:16px;border-bottom:1px solid #33131b;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:24px}h1 span{color:#ff2e4d}.sub{color:#c9a7ae;font-size:13px}
+.pill{background:#1a0b10;border:1px solid #4a1622;border-radius:999px;padding:6px 12px;font-size:13px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff2e4d;margin-right:6px}
+main{display:grid;grid-template-columns:1fr 360px;gap:16px;padding:16px;max-width:1200px;margin:auto}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+.card{background:#14090d;border:1px solid #33131b;border-radius:14px;padding:14px;margin-bottom:12px}
+.chip{display:inline-block;background:#2a0e16;color:#ff8fa3;border-radius:999px;padding:2px 9px;font-size:12px;margin-right:6px}
+button{background:#ff2e4d;color:#fff;border:0;border-radius:9px;padding:8px 13px;cursor:pointer;font-weight:600}
+button.ghost{background:#241016;color:#f5ecee;border:1px solid #4a1622}
+input{background:#0d0609;color:#fff;border:1px solid #4a1622;border-radius:9px;padding:9px;width:100%;box-sizing:border-box;margin:6px 0}
+.mono{font-family:ui-monospace,monospace;font-size:12px;word-break:break-all;color:#d8b7be}
+.filters button{margin:0 6px 10px 0}.filters button.on{background:#ff2e4d}
+a{color:#ff8fa3}pre{white-space:pre-wrap;font-size:12px;color:#d8b7be}
+</style></head><body>
+<header><div><h1>Blood<span>Pulse</span></h1><div class="sub">Every launch, dev move and whale trade, alerted from the block itself. No RPC provider. No indexer. Proof attached.</div></div>
+<div class="pill"><span class="dot" id="dot"></span><span id="health">connecting to Blood node...</span></div></header>
+<main>
+<section><div class="filters" id="filters"></div><div id="feed"><div class="card">Waiting for live alerts from Blood Client node...</div></div></section>
+<aside>
+<div class="card"><h3>Watchlist</h3><div class="sub">Add a wallet or mint. Alerts fire when it trades.</div>
+<input id="watchInput" placeholder="Wallet or mint address"><button id="watchBtn">Watch</button>
+<div id="watchList" class="mono"></div>
+<label class="sub">Whale threshold (SOL)<input id="whale" type="number" value="5" min="0.1" step="0.5"></label></div>
+<div class="card"><h3>Selected coin</h3><div id="coin" class="sub">Click an alert to inspect holders, funding ancestry, terminal spoofs and proof. All from Blood node.</div><pre id="detail"></pre></div>
+<div class="card"><h3>Honest status</h3><div class="sub">Slot and block feed are live over Blood WebSocket. Signature polling can lag the tip; every card shows its slot lag. Processed is never shown as confirmed. No trading, no custody, alerts only.</div></div>
+</aside></main>
+<script>
+let alerts=[],filter='all';
+const $=id=>document.getElementById(id);
+const short=s=>s?s.slice(0,6)+'...'+s.slice(-4):'unknown';
+const filters=['all','launch','buy','sell','dev-move','whale','watchlist'];
+$('filters').innerHTML=filters.map(f=>`<button class="ghost ${f==='all'?'on':''}" data-f="${f}">${f}</button>`).join('');
+$('filters').onclick=e=>{if(e.target.dataset.f){filter=e.target.dataset.f;document.querySelectorAll('#filters button').forEach(b=>b.classList.toggle('on',b.dataset.f===filter));render()}};
+function render(){
+ const list=alerts.filter(a=>filter==='all'||a.type===filter||a.flags.includes(filter));
+ $('feed').innerHTML=list.length?list.map((a,i)=>`<div class="card" onclick="selectAlert(${alerts.indexOf(a)})">
+ <span class="chip">${a.type}</span>${a.flags.map(f=>`<span class="chip">${f}</span>`).join('')}
+ <b>${a.name?escapeHtml(a.name)+' ('+escapeHtml(a.symbol||'')+')':short(a.mint)}</b>
+ ${a.sol!=null?` <span>${a.sol.toFixed(3)} SOL</span>`:''}
+ <div class="mono">mint ${a.mint||'unknown'}<br>wallet ${a.signer}<br>slot ${a.slot} · lag ${a.latencySlots??'?'} slots · ${a.status}</div>
+ <a href="https://solscan.io/tx/${a.signature}" target="_blank" rel="noopener">tx</a></div>`).join('')
+ :'<div class="card">No alerts in this filter yet. Feed is live, waiting.</div>';
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function rpc(method,params){const r=await fetch('/api/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,params})});return r.json()}
+window.selectAlert=async i=>{const a=alerts[i];if(!a)return;
+ $('coin').innerHTML=`<b>${escapeHtml(a.name||short(a.mint))}</b><div class="mono">${a.mint||''}</div>
+ <button class="ghost" onclick="detail('holders')">Holders</button> <button class="ghost" onclick="detail('ancestry')">Funding ancestry</button>
+ <button class="ghost" onclick="detail('spoofs')">Terminal spoofs</button> <button onclick="detail('proof')">Verify proof</button>`;
+ window._sel=a;$('detail').textContent='';};
+window.detail=async kind=>{const a=window._sel;$('detail').textContent='loading from Blood node...';let out;
+ if(kind==='holders')out=await (await fetch('/api/holders/'+a.mint)).json();
+ if(kind==='ancestry')out=await rpc('blood_getFundingAncestry',[a.signer]);
+ if(kind==='spoofs')out=await rpc('blood_getTerminalSpoofs',[a.signer]);
+ if(kind==='proof')out=await rpc('blood_getProof',[a.signature]);
+ $('detail').textContent=JSON.stringify(out,null,2).slice(0,4000);};
+async function load(){const s=await (await fetch('/api/state')).json();alerts=s.alerts;render();health(s.health);
+ $('watchList').innerHTML=s.watch.map(w=>short(w)).join('<br>');}
+function health(h){$('dot').style.background=h.connected?'#2eff7a':'#ff2e4d';
+ $('health').textContent=`slot ${h.slot??'?'} · block ${h.blockSlot??'?'} · ${h.txPerBlock??'?'} tx/block · ${h.alerts} alerts${h.pollError?' · poll error':''}`;}
+$('watchBtn').onclick=async()=>{await fetch('/api/watch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:$('watchInput').value.trim(),whaleSol:Number($('whale').value)})});$('watchInput').value='';load()};
+const es=new EventSource('/api/events');
+es.addEventListener('alert',e=>{alerts.unshift(JSON.parse(e.data));render()});
+es.addEventListener('health',e=>health(JSON.parse(e.data)));
+load();setInterval(load,15000);
+</script></body></html>
