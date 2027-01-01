@@ -210,14 +210,14 @@ a:active,button:active{transform:translateY(1px)}
 .coin,.preview,.card{box-shadow:0 1px 2px rgba(60,40,20,.08)!important}
 .btn,.launch{box-shadow:0 2px 6px rgba(60,40,20,.12)!important;min-height:44px;position:relative;overflow:hidden;transition:transform .15s ease,opacity .15s ease}
 .btn:active,.launch:active{transform:scale(.98);box-shadow:0 1px 2px rgba(60,40,20,.08)!important}
-.ripple{position:absolute;border-radius:50%!important;background:rgba(244,239,230,.15);pointer-events:none;transform:scale(0);opacity:1;animation:ripple .35s ease-out forwards}
-.btn.ghost .ripple,.launch .ripple{background:rgba(180,35,24,.14)}
+.ripple{position:absolute;aspect-ratio:1/1;border-radius:50%!important;clip-path:circle(50% at 50% 50%);background:rgba(244,239,230,.32);pointer-events:none;transform:scale(0);opacity:1;animation:ripple .35s ease-out forwards}
+.btn.ghost .ripple,.launch .ripple{background:rgba(180,35,24,.30)}
 @keyframes ripple{to{transform:scale(1);opacity:0}}
 @media(prefers-reduced-motion:reduce){.btn,.launch{transition:none!important}.btn:active,.launch:active{transform:none}.ripple{display:none!important;animation:none!important}}
 </style>
 <style id="global-touch-ripple">
-.touch-ripple{position:fixed;z-index:9999;width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:50%;pointer-events:none;background:rgba(180,35,24,.20);border:2px solid rgba(180,35,24,.55);box-shadow:0 0 0 10px rgba(180,35,24,.10),inset 0 0 34px rgba(180,35,24,.16);opacity:0;transform:scale(.12);animation:touchRipple .62s cubic-bezier(.16,.84,.44,1) forwards;will-change:transform,opacity}
-.touch-ripple::after{content:"";position:absolute;inset:38%;border-radius:50%;background:rgba(180,35,24,.28)}
+.touch-ripple{display:block;position:fixed;z-index:9999;width:240px;height:240px;aspect-ratio:1/1;box-sizing:border-box;margin:-120px 0 0 -120px;border-radius:50%!important;clip-path:circle(50% at 50% 50%);pointer-events:none;background:rgba(180,35,24,.30);border:3px solid rgba(180,35,24,.75);box-shadow:0 0 0 12px rgba(180,35,24,.30),inset 0 0 40px rgba(180,35,24,.22)!important;opacity:0;transform:scale(.12);transform-origin:center;animation:touchRipple .7s cubic-bezier(.16,.84,.44,1) forwards;will-change:transform,opacity}
+.touch-ripple::after{content:"";position:absolute;inset:38%;aspect-ratio:1/1;border-radius:50%!important;clip-path:circle(50% at 50% 50%);background:rgba(180,35,24,.42)}
 @keyframes touchRipple{0%{opacity:.95;transform:scale(.12)}55%{opacity:.55}100%{opacity:0;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.touch-ripple{display:none!important;animation:none!important}}
 </style>
