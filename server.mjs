@@ -533,7 +533,7 @@ const server=http.createServer(async(req,res)=>{
     const allowed=['blood_getFundingAncestry','blood_getTerminalSpoofs','blood_getProof','getAsset','blood_getLive'];
     if(!allowed.includes(j.method))return json({error:'method not allowed'},400);
     try{return json({result:await rpc(j.method,j.params||[])})}catch(e){return json({error:String(e.message||e)},502)}}
-  const file=u.pathname==='/'?'index.html':u.pathname.slice(1);
+  const file=u.pathname==='/'?'landing.html':(u.pathname==='/app'||u.pathname==='/app/')?'index.html':u.pathname.slice(1);
   const fp=path.join(dir,'public',file);
   if(!fp.startsWith(path.join(dir,'public'))||!fs.existsSync(fp)){res.writeHead(404);return res.end('not found')}
   res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html':'text/plain','Cache-Control':'no-cache'});res.end(fs.readFileSync(fp));

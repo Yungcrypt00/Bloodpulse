@@ -23,7 +23,7 @@ Node 20+ (uses native WebSocket and fetch). No dependencies.
 
 ```bash
 node server.mjs
-# open http://localhost:8787
+# open http://localhost:8787 (landing page) or http://localhost:8787/app (live terminal)
 ```
 
 ## Honest limits (verified live, Jan 1 2027)
