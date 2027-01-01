@@ -144,6 +144,13 @@ const state={slot:null,blockSlot:null,txPerBlock:null,connected:false,alerts:[],
   startedAt:Date.now(),lastPoll:null,pollError:null,creators:new Map(),scanned:0,classified:0,skippedBlocks:0,feedLag:null};
 const clients=new Set();
 function push(ev,data){const s=`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`;for(const res of clients)res.write(s)}
+// Coalesce coin snapshots: fetchMeta/cacheImage completions used to each push a
+// full snapshot (~13/s live), so the phone re-rendered constantly while mcap
+// (10s curve cadence) barely moved. One push per 700ms max, latest state wins.
+let coinsPushTimer=null,coinsPushAt=0;
+function pushCoins(){const wait=Math.max(0,700-(Date.now()-coinsPushAt));
+ if(coinsPushTimer)return;
+ coinsPushTimer=setTimeout(()=>{coinsPushTimer=null;coinsPushAt=Date.now();push('coins',coinsSnapshot())},wait)}
 function health(){return{slot:state.slot,blockSlot:state.blockSlot,txPerBlock:state.txPerBlock,connected:state.connected,
   lastPoll:state.lastPoll,pollError:state.pollError,alerts:state.alerts.length,scanned:state.scanned,
   classified:state.classified,skippedBlocks:state.skippedBlocks,feedLag:state.feedLag,
@@ -210,7 +217,7 @@ async function cacheImage(c){
       return{buf,type:type.startsWith('image/')?type:'image/png'};}));
     imgCache.set(c.mint,got); imgBytes+=got.buf.length;
     while(imgBytes>40000000&&imgCache.size>1){const k=imgCache.keys().next().value;imgBytes-=imgCache.get(k).buf.length;imgCache.delete(k)}
-    push('coins',coinsSnapshot());
+    pushCoins();
   }catch{c.imgNext=Date.now()+Math.min(30000,3000*c.imgTries)}
   c.imgBusy=false;
 }
@@ -234,7 +241,7 @@ async function fetchMeta(c){
   }catch{}
   c.metaBusy=false; metaInFlight--;
   if(!c.image)c.metaNext=Date.now()+Math.min(15000,1500*c.metaTries); // retry, IPFS pinning lags launch
-  push('coins',coinsSnapshot());
+  pushCoins();
 }
 function coinFor(a){
   if(!a.mint)return null;
@@ -363,8 +370,8 @@ async function enrichCoins(){
   const needCurve=[...coins.values()]
     .filter(c=>realName(c.name)&&realName(c.symbol)&&now-(c.curveAt||0)>(
       // Coins at/below the $5k gate (or not yet priced) re-read every ~2.5s so
-      // they surface within seconds of crossing; visible coins every 10s.
-      (!c.mcapSolCurve||!solUsd||c.mcapSolCurve*solUsd<=MIN_MCAP_USD*1.5)?2500:10000))
+      // they surface within seconds of crossing; visible coins every 2s so mcap visibly ticks.
+      (!c.mcapSolCurve||!solUsd||c.mcapSolCurve*solUsd<=MIN_MCAP_USD*1.5)?1500:2000))
     .sort(byPulse).slice(0,160);
   const curveChunks=[];for(let i=0;i<needCurve.length;i+=10)curveChunks.push(needCurve.slice(i,i+10));
   await Promise.all(curveChunks.map(async chunk=>{
@@ -383,7 +390,7 @@ async function enrichCoins(){
   }));
   // 2d) Cache real pfps server-side for visible coins, top Pulse first.
   for(const c of[...coins.values()].filter(c=>c.image&&!imgCache.has(c.mint)).sort(byPulse).slice(0,24))cacheImage(c);
-  push('coins',coinsSnapshot());
+  pushCoins();
   // 3) getAsset only for mcap/holders/creator on the most visible coins, small batches.
   const fresh=[...enrichQueue].slice(0,20);
   for(const m of fresh)enrichQueue.delete(m);
@@ -412,7 +419,7 @@ async function enrichCoins(){
       if(!c.image&&asset.content?.json_uri&&!c.uri){c.uri=asset.content.json_uri;fetchMeta(c)}
     }));
   }
-  push('coins',coinsSnapshot());
+  pushCoins();
   }finally{enrichBusy=false}
 }
 
@@ -457,7 +464,7 @@ async function processBlock(v){
         if(prev){prev.bundle=(prev.bundle||1)+1;if((prev.type==='buy'||prev.type==='sell')&&!prev.flags.includes('bundle'))prev.flags.push('bundle')}
         else seenKey.set(k,a)}
       for(const a of cands)if(a.type==='launch'||a.type==='buy'||a.type==='sell')aggregate(a);
-      if(cands.some(a=>a.type==='launch'))push('coins',coinsSnapshot()); // fresh launches surface instantly, name/ticker already parsed
+      pushCoins(); // every block's trades surface within ~700ms (coalesced), not only launches
       const deduped=[...seenKey.values()];
       const prio=a=>(a.type==='launch'?100:0)+(a.flags.includes('whale')?50:0)+(a.flags.includes('dev-move')?40:0)+(a.sol||0);
       const keep=deduped.filter(a=>a.type==='launch'||a.flags.some(f=>f==='whale'||f==='dev-move'||f==='watchlist'))
@@ -533,5 +540,5 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   server.listen(PORT,()=>console.log('BloodPulse http://localhost:'+PORT));
-  connectWS(); fetchSolUsd(); setInterval(pollWatch,8000); setInterval(()=>{enrichCoins().catch(()=>{})},1500); setInterval(()=>push('coins',coinsSnapshot()),5000); setInterval(()=>push('health',health()),5000);
+  connectWS(); fetchSolUsd(); setInterval(pollWatch,8000); setInterval(()=>{enrichCoins().catch(()=>{})},1500); setInterval(pushCoins,3000); setInterval(()=>push('health',health()),5000);
 }

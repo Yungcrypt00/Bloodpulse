@@ -31,6 +31,9 @@ main{max-width:980px;margin:auto;padding:10px 12px 90px}
 .sub2 b{color:#e8ccd3;font-weight:700}
 .right{text-align:right;flex:0 0 auto}
 .mcap{font-weight:900;font-size:16.5px}
+@keyframes tickup{0%{background:rgba(46,255,122,.14)}100%{background:transparent}}
+@keyframes tickdn{0%{background:rgba(255,107,133,.14)}100%{background:transparent}}
+.row.tickup{animation:tickup .8s}.row.tickdn{animation:tickdn .8s}
 .pct{font-size:12px;font-weight:800;margin-top:3px;display:inline-block;border-radius:7px;padding:2px 7px;background:#1d0d16;color:var(--mut)}
 .pct.up{background:#06301a;color:var(--grn)}.pct.dn{background:#3a0a16;color:#ff6b85}
 .spark{display:block;margin-top:4px;margin-left:auto}
@@ -83,7 +86,7 @@ const short=s=>s?s.slice(0,6)+'…'+s.slice(-4):'unknown';
 const tabs=[['pulse','Pulse'],['fresh','Fresh launches'],['movers','Movers'],['whales','Whales'],['dev','Dev watch'],['watch','Watchlist']];
 $('tabs').innerHTML=tabs.map(([k,l])=>`<button class="tab ${k===tab?'on':''}" data-t="${k}">${l}</button>`).join('');
 $('tabs').onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));render()}};
-const fmtUsd=v=>v==null?'—':v>=1e6?'$'+(v/1e6).toFixed(2)+'M':v>=1e3?'$'+(v/1e3).toFixed(1)+'K':'$'+v.toFixed(0);
+const fmtUsd=v=>v==null?'—':v>=1e6?'$'+(v/1e6).toFixed(2)+'M':v>=1e5?'$'+(v/1e3).toFixed(1)+'K':'$'+Math.round(v).toLocaleString('en-US');
 const age=c=>{const t=c.launchAt||c.firstSeen;const s=Math.max(0,Math.round((Date.now()-t)/1000));
  const v=s<60?s+'s':s<3600?Math.round(s/60)+'m':Math.round(s/3600)+'h';return (c.launchAt?'':'~')+v};
 const ago=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));return s<60?s+'s ago':Math.round(s/60)+'m ago'};
@@ -148,19 +151,27 @@ function render(){
   const want=c.image&&!r.failed.has(c.image)?c.image:fallbackAvatar(c);
   if(r.src!==want){r.src=want;r.img.src=want}
   r.nm.textContent=c.name||c.symbol||'New coin';
-  r.bd.innerHTML=badges(c);
-  r.sub.innerHTML=`<span class="tick">${c.symbol?'$'+esc(c.symbol):''}</span><span>🌱 ${age(c)}</span>
+  const bd=badges(c);if(r._bd!==bd){r._bd=bd;r.bd.innerHTML=bd}
+  const subHtml=`<span class="tick">${c.symbol?'$'+esc(c.symbol):''}</span><span>🌱 ${age(c)}</span>
   <span>vol <b>${c.volSol.toFixed(1)} SOL</b></span><span>txns <b>${c.txns}</b> <span style="color:var(--grn)">${c.buys}B</span>/<span style="color:#ff6b85">${c.sells}S</span></span>
   <span>makers <b>${c.makers}</b></span>${c.holders!=null?`<span>holders <b>${c.holders}</b></span>`:''}
   <span style="color:${c.netSol>=0?'var(--grn)':'#ff6b85'}">net ${c.netSol>=0?'+':''}${c.netSol.toFixed(1)} SOL</span>`;
+  if(r._sub!==subHtml){r._sub=subHtml;r.sub.innerHTML=subHtml}
   const pct=c.pct,up=pct!=null&&pct>=0;
   const pill=(pct!=null&&Math.abs(pct)>=0.1)
     ?`<span class="pct ${up?'up':'dn'}">${(up?'▲ ':'▼ ')+Math.abs(pct).toFixed(1)+'%'}</span>`
     :(c.complete?'<span class="pct up">graduated</span>'
       :`<span class="pct">bond ${(c.bondingPct??0).toFixed(1)}%</span>`);
-  r.right.innerHTML=`<div class="mcap">${c.mcap!=null?fmtUsd(c.mcap):(c.mcapSol!=null?'◎'+c.mcapSol.toFixed(1):'$0')}</div>
+  const rightHtml=`<div class="mcap">${c.mcap!=null?fmtUsd(c.mcap):(c.mcapSol!=null?'◎'+c.mcapSol.toFixed(1):'$0')}</div>
   ${pill}${spark(c.mcapHist,up)}`;
-  box.appendChild(r.el); // moves node into order without recreating the img
+  if(r._right!==rightHtml){r._right=rightHtml;r.right.innerHTML=rightHtml;
+   if(r._mcap!=null&&c.mcap!=null&&c.mcap!==r._mcap){r.el.classList.remove('tickup','tickdn');void r.el.offsetWidth;
+    r.el.classList.add(c.mcap>r._mcap?'tickup':'tickdn')}
+   r._mcap=c.mcap}
+  // only move the node when order actually changed; appendChild on every push
+  // caused layout thrash on the phone. The img node is never recreated.
+  const idx=list.indexOf(c);
+  if(box.children[idx]!==r.el)box.insertBefore(r.el,box.children[idx]||null);
  }
  if(rowCache.size>400)for(const k of[...rowCache.keys()].slice(0,150))if(!keep.has(k))rowCache.delete(k);
 }
@@ -274,7 +285,10 @@ async function load(){try{const s=await (await fetch('/api/state')).json();
  $('watchList').innerHTML=watch.map(w=>short(w)).join('<br>');render()}catch{}}
 $('watchBtn').onclick=async()=>{await fetch('/api/watch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:$('watchInput').value.trim(),whaleSol:Number($('whale').value)})});$('watchInput').value='';load()};
 const es=new EventSource('/api/events');
-es.addEventListener('coins',e=>{coins=JSON.parse(e.data);render()});
+let renderQueued=false;
+es.addEventListener('coins',e=>{coins=JSON.parse(e.data);
+ if(renderQueued)return;renderQueued=true;
+ requestAnimationFrame(()=>setTimeout(()=>{renderQueued=false;render()},250))});
 es.addEventListener('alert',e=>{alerts.unshift(JSON.parse(e.data));alerts=alerts.slice(0,200)});
 es.addEventListener('health',e=>{const h=JSON.parse(e.data);$('liveTxt').textContent=h.connected?'live · lag '+(h.feedLag??'?')+' slots':'reconnecting'});
 load();setInterval(load,30000);setInterval(render,30000);
