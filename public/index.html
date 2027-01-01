@@ -66,8 +66,8 @@ button:disabled{opacity:.55}button.dbtn.on{background:var(--red);color:#fff;bord
 <nav class="tabs" id="tabs"></nav>
 </header>
 <main>
-<div class="cols"><span>Coin · session flow</span><span>Market cap · since first seen</span></div>
-<div id="list"><div class="empty">Listening to Blood Client live block feed…<br>Coins appear as they trade.</div></div>
+<div class="cols"><span>Coin · session flow · $5K+ mcap only</span><span>Market cap · since first seen</span></div>
+<div id="list"><div class="empty">Listening to Blood Client live block feed…<br>Only coins above $5K market cap appear.</div></div>
 <div class="card" id="watchCard"><h3>Watchlist</h3><div class="sub">Add a wallet or mint. Its trades surface here and in alerts.</div>
 <input id="watchInput" placeholder="Wallet or mint address" autocomplete="off"><button id="watchBtn" style="width:100%">Watch</button>
 <div id="watchList" class="mono"></div>
@@ -92,7 +92,9 @@ function spark(hist,up){if(!hist||hist.length<2)return'';
  const pts=hist.map((v,i)=>`${(i/(hist.length-1)*64).toFixed(1)},${(18-(v-min)/rg*16).toFixed(1)}`).join(' ');
  return `<svg class="spark" width="64" height="20"><polyline points="${pts}" fill="none" stroke="${up?'#2eff7a':'#ff6b85'}" stroke-width="1.8"/></svg>`}
 function sorted(){
- let list=[...coins];
+ // Quality gate: only tokens above $5k mcap, every tab. Server enforces it;
+ // this guard keeps a stale snapshot from ever rendering a sub-$5k row.
+ let list=coins.filter(c=>c.mcap!=null&&c.mcap>5000);
  const recency=c=>Math.max(0,1-(Date.now()-c.lastSeen)/300000);
  if(tab==='pulse')list.sort((a,b)=>(b.volSol*recency(b)+b.txns*.4+b.whales*8+b.devMoves*6)-(a.volSol*recency(a)+a.txns*.4+a.whales*8+a.devMoves*6));
  if(tab==='fresh')list=list.filter(c=>c.launchAt).sort((a,b)=>b.launchAt-a.launchAt);
@@ -135,9 +137,9 @@ function rowFor(c){
 }
 function render(){
  const list=sorted();
- $('coinCount').textContent=coins.length?coins.length+' coins this session':'';
+ $('coinCount').textContent=coins.length?coins.length+' coins above $5K mcap':'';
  const box=$('list');
- if(!list.length){box.innerHTML=`<div class="empty">${tab==='watch'?'Nothing watched yet. Add a wallet or mint below.':'No coins in this view yet. Feed is live, waiting.'}</div>`;return}
+ if(!list.length){box.innerHTML=`<div class="empty">${tab==='watch'?'Nothing watched above $5K mcap yet. Add a wallet or mint below.':'No coins above $5K mcap in this view yet. Feed is live, waiting.'}</div>`;return}
  if(box.querySelector('.empty'))box.innerHTML='';
  const keep=new Set(list.map(c=>c.mint));
  for(const child of[...box.children])if(!keep.has(child.dataset.mint))child.remove();

@@ -147,11 +147,17 @@ function push(ev,data){const s=`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`
 function health(){return{slot:state.slot,blockSlot:state.blockSlot,txPerBlock:state.txPerBlock,connected:state.connected,
   lastPoll:state.lastPoll,pollError:state.pollError,alerts:state.alerts.length,scanned:state.scanned,
   classified:state.classified,skippedBlocks:state.skippedBlocks,feedLag:state.feedLag,
+  minMcapUsd:MIN_MCAP_USD,solUsd,trackedCoins:coins.size,
   uptimeSec:Math.round((Date.now()-state.startedAt)/1000)}}
 
 // Coin aggregation for list view (original BloodPulse layout). Stats derive only from
 // classified Blood-feed trades this session; name/symbol/image/mcap/holders from Blood getAsset.
 const coins=new Map(); const enrichQueue=new Set();
+// Quality gate (Cipher, Jan 1 2027): no shitty tokens. A coin only appears
+// on ANY tab once its market cap is above $5k. Fresh launches start ~$1.7k
+// and stay hidden in enrichment until they cross; coins that fall back
+// below $5k disappear again on the next snapshot.
+const MIN_MCAP_USD=5000;
 // SOL/USD from Raydium SOL/USDC pool vault reserves read through Blood
 // (pool 58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2, vaults verified on-chain
 // Jan 1 2027). No price API: reserves are chain state Blood already serves.
@@ -254,7 +260,7 @@ function aggregate(a){
     // Trade-price mcap fallback until bonding-curve reserves land.
     const tok=Number(a.tokenAmount||0)/1e6;
     if(a.sol>0&&tok>0){const m=(a.sol/tok)*1e9;
-      if(m>1&&m<1000000)c.mcapSolTrade=m;}}
+      if(m>1&&m<1000000){c.mcapSolTrade=m;c.mcapSolTradeAt=a.at;}}}
   if(a.flags.includes('whale'))c.whales++;
   if(a.flags.includes('dev-move'))c.devMoves++;
   if(a.flags.includes('bundle'))c.bundles++;
@@ -268,8 +274,11 @@ function noteMcapSol(c,m){
   if(usd&&c.mcapHist[c.mcapHist.length-1]!==usd){c.mcapHist.push(usd);c.mcapHist=c.mcapHist.slice(-40)}
 }
 function coinView(c){
-  // Market cap every row: bonding-curve reserves first, trade price fallback,
-  // launch seed (fresh curve starts ~27.95 SOL) last. Never a dash.
+  // Market cap every row: bonding-curve reserves first (authoritative; the
+  // $5k gate must not trip on a max-SOL buy or min-out sell trade price),
+  // trade price only until the first curve read lands, launch seed (fresh
+  // curve starts ~27.95 SOL) last. Below-gate curves re-read every ~2.5s,
+  // so a crossing coin surfaces within seconds. Never a dash.
   const mcapSol=c.mcapSolCurve??c.mcapSolTrade??(c.launchAt?27.95:null);
   const mcap=mcapSol!=null&&solUsd?mcapSol*solUsd:c.mcap;
   const pct=(mcapSol&&c.mcapSolFirst)?(mcapSol-c.mcapSolFirst)/c.mcapSolFirst*100:null;
@@ -289,8 +298,10 @@ function coinsSnapshot(){
   // placeholders never render; unresolved coins stay in enrichment (some mint
   // accounts are missing/lagging in Blood state) and surface when resolved.
   return[...coins.values()]
-    .filter(c=>realName(c.name)&&realName(c.symbol)&&(c.mcapSolCurve!=null||c.launchAt))
-    .sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,120).map(coinView);
+    .filter(c=>realName(c.name)&&realName(c.symbol)&&(c.mcapSolCurve!=null||c.launchAt||c.mcapSolTrade!=null))
+    .sort((a,b)=>b.lastSeen-a.lastSeen).map(coinView)
+    .filter(v=>v.mcap!=null&&v.mcap>MIN_MCAP_USD)
+    .slice(0,120);
 }
 let enrichBusy=false,enrichTimer=null;
 function scheduleEnrich(){if(enrichTimer)return;enrichTimer=setTimeout(()=>{enrichTimer=null;enrichCoins().catch(()=>{})},250)}
@@ -350,8 +361,11 @@ async function enrichCoins(){
   // 2c) Bonding-curve reserves for market cap + bonding % on every row.
   fetchSolUsd();
   const needCurve=[...coins.values()]
-    .filter(c=>realName(c.name)&&realName(c.symbol)&&now-(c.curveAt||0)>(c.mcapSolCurve?10000:2000))
-    .sort(byPulse).slice(0,120);
+    .filter(c=>realName(c.name)&&realName(c.symbol)&&now-(c.curveAt||0)>(
+      // Coins at/below the $5k gate (or not yet priced) re-read every ~2.5s so
+      // they surface within seconds of crossing; visible coins every 10s.
+      (!c.mcapSolCurve||!solUsd||c.mcapSolCurve*solUsd<=MIN_MCAP_USD*1.5)?2500:10000))
+    .sort(byPulse).slice(0,160);
   const curveChunks=[];for(let i=0;i<needCurve.length;i+=10)curveChunks.push(needCurve.slice(i,i+10));
   await Promise.all(curveChunks.map(async chunk=>{
     for(const c of chunk){c.curveAt=now;if(!c.curve)c.curve=bondingCurvePda(c.mint)}
@@ -361,7 +375,7 @@ async function enrichCoins(){
         const c=chunk[j]; if(!v?.data?.[0])return;
         const bc=parseBondingCurve(Buffer.from(v.data[0],'base64'));
         if(!bc)return;
-        c.mcapSolCurve=bc.mcapSol;c.bondingPct=+bc.bondingPct.toFixed(1);c.complete=bc.complete;
+        c.mcapSolCurve=bc.mcapSol;c.curveReadAt=Date.now();c.bondingPct=+bc.bondingPct.toFixed(1);c.complete=bc.complete;
         if(bc.creator&&!c.creator){c.creator=bc.creator;state.creators.set(c.mint,bc.creator)}
         noteMcapSol(c,bc.mcapSol);
       });
