@@ -336,6 +336,30 @@ footer i{color:#14632c!important}
 #walletBtn.connected{background:#211a15!important;color:#f4efe6!important}
 input::placeholder{color:#6f6156;opacity:1}
 </style>
+
+<style id="refine">
+/* Refine: warm shadow, press, ripple, stat alignment */
+.row,.card{box-shadow:0 1px 2px rgba(60,40,20,.08)!important}
+button,.tab{box-shadow:0 2px 6px rgba(60,40,20,.12)!important;min-height:44px;position:relative;overflow:hidden;transition:transform .15s ease,opacity .15s ease}
+.row{transition:transform .15s ease,opacity .15s ease}
+button:active,.tab:active,.row:active{transform:scale(.98);box-shadow:0 1px 2px rgba(60,40,20,.08)!important}
+.ripple{position:absolute;border-radius:50%!important;background:rgba(180,35,24,.14);pointer-events:none;transform:scale(0);opacity:1;animation:ripple .35s ease-out forwards}
+button .ripple,.tab.on .ripple{background:rgba(244,239,230,.15)}
+@keyframes ripple{to{transform:scale(1);opacity:0}}
+.statgrid{grid-template-columns:minmax(0,.9fr) minmax(0,1.35fr) minmax(0,.9fr);align-items:start}
+.statgrid .cell{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.statgrid .lab{min-height:16px;white-space:normal;overflow:visible;text-overflow:clip}
+.statgrid .val{margin-top:2px}
+.txstack{display:flex;flex-direction:column;gap:1px;line-height:1.35}
+.txstack span{white-space:nowrap}
+.badge,.pct,.chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;padding:3px 8px;border:0!important;border-radius:6px!important;line-height:1.4}
+.pct.up{background:#dcefe0!important;color:#0f4d24!important}
+.pct.dn{background:#f6dedb!important;color:#7a130d!important}
+.pct:not(.up):not(.dn){background:#ece3d3!important;color:#3f3129!important}
+.spark{width:120px;height:36px}
+@media(max-width:640px){.spark{width:96px;height:32px}.statgrid{grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr) minmax(0,.85fr)}}
+@media(prefers-reduced-motion:reduce){button,.tab,.row{transition:none!important}button:active,.tab:active,.row:active{transform:none}.ripple{display:none!important;animation:none!important}}
+</style>
 </head><body><a class="skip" href="#list">Skip to coins</a>
 <header>
 <div class="hrow"><div class="logo" aria-hidden="true"><i class="fa-solid fa-droplet"></i></div><div><h1>Blood<span>Pulse</span></h1><div class="tag">Live memecoin pulse, read from the block itself</div></div>
@@ -529,8 +553,8 @@ const age=c=>{const t=c.launchAt||c.firstSeen;const s=Math.max(0,Math.round((Dat
 const ago=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));return s<60?s+'s ago':Math.round(s/60)+'m ago'};
 function spark(hist,up){if(!hist||hist.length<2)return'';
  const min=Math.min(...hist),max=Math.max(...hist),rg=(max-min)||1;
- const pts=hist.map((v,i)=>`${(i/(hist.length-1)*96).toFixed(1)},${(26-(v-min)/rg*24).toFixed(1)}`).join(' ');
- return `<svg class="spark" width="96" height="28" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${up?'#14632c':'#8a1a12'}" stroke-width="2.2"/></svg>`}
+ const pts=hist.map((v,i)=>`${(i/(hist.length-1)*120).toFixed(1)},${(32-(v-min)/rg*28).toFixed(1)}`).join(' ');
+ return `<svg class="spark" width="120" height="36" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="34.5" x2="120" y2="34.5" stroke="#d8cbb6" stroke-width="1"/><polyline points="${pts}" fill="none" stroke="${up?'#14632c':'#8a1a12'}" stroke-width="2.2"/></svg>`}
 function sorted(){
  // Quality gate: only tokens above $5k mcap, every tab. Server enforces it;
  // this guard keeps a stale snapshot from ever rendering a sub-$5k row.
@@ -593,7 +617,7 @@ function render(){
   const subHtml=`<span class="tick">${c.symbol?'$'+esc(c.symbol):''}</span>
   <div class="statgrid">
   ${cell('Volume',c.volSol.toFixed(1)+' SOL','Total traded since we started watching')}
-  ${cell('Tx',`${c.txns} · <span class="up-txt">${c.buys}B</span>/<span class="dn-txt">${c.sells}S</span>`,'Trades: buys / sells')}
+  ${cell('Tx · '+c.txns+' total',`<span class="txstack"><span><b class="up-txt">${c.buys}</b> buys</span><span><b class="dn-txt">${c.sells}</b> sells</span></span>`,'Trades: buys and sells, stacked')}
   ${cell('Makers',c.makers,'Distinct wallets trading this coin')}
   ${cell('Holders',c.holders??'—','Wallets holding this coin')}
   ${cell('Net flow',`<span class="${c.netSol>=0?'up-txt':'dn-txt'}">${c.netSol>=0?'+':''}${c.netSol.toFixed(1)} SOL</span>`,'Session flow: buys minus sells')}
@@ -788,4 +812,21 @@ es.addEventListener('alert',e=>{const a=JSON.parse(e.data);alerts.unshift(a);ale
  if(sel&&a.mint===sel.mint)refreshAlertTable()});
 es.addEventListener('health',e=>{const h=JSON.parse(e.data);$('liveTxt').textContent=h.connected?'live · lag '+(h.feedLag??'?')+' slots':'reconnecting'});
 load();setInterval(load,30000);setInterval(render,30000);setInterval(refreshAlertTable,5000);
-</script></body></html>
+</script>
+<script>
+(function(){
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ document.addEventListener('pointerdown',function(e){
+  var host=e.target.closest('button,.tab,a.btn,a.launch');
+  if(!host||host.disabled)return;
+  var r=host.getBoundingClientRect(),d=Math.max(r.width,r.height)*2;
+  var s=document.createElement('span');s.className='ripple';
+  s.style.width=s.style.height=d+'px';
+  s.style.left=(e.clientX-r.left-d/2)+'px';s.style.top=(e.clientY-r.top-d/2)+'px';
+  host.appendChild(s);
+  s.addEventListener('animationend',function(){s.remove()});
+  setTimeout(function(){s.remove()},450);
+ },{passive:true});
+})();
+</script>
+</body></html>
