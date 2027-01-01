@@ -160,6 +160,23 @@ a:active,button:active{transform:translateY(1px)}
 .empty{color:#54463c;font-size:16px}
 </style>
 <style id="mobile-overflow">html,body{width:100%;max-width:100%;overflow-x:clip}*,*::before,*::after{box-sizing:border-box}img,svg{max-width:100%}main,section,header,footer{max-width:100%;min-width:0}@media(max-width:640px){body{overflow-wrap:break-word}}</style>
+<style id="label-fix">
+.stat span{display:block;font-size:12px!important;line-height:1.35;color:#3f3129!important;font-weight:700;letter-spacing:.07em;margin-top:4px}
+.hero .note{font-size:14.5px;line-height:1.55;color:#2b211b!important;font-weight:650;margin-top:20px;max-width:560px}
+.hero .note i{color:#14632c!important;font-size:16px;margin-right:8px}
+.preview .note{font-size:13px;line-height:1.55;color:#43352d!important;font-weight:600;margin-top:16px}
+.coin{gap:14px;padding:17px 4px;min-width:0}
+.coin>div{min-width:0}
+.coin .nm{font-size:16px;line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.coin .tk{font-size:12.5px;line-height:1.4;margin-top:4px;color:#4a3a31!important;font-weight:650}
+.coin .mc{flex:0 0 auto;line-height:1.2;padding-left:6px}
+.coin .pc{font-size:12.5px;line-height:1.4;margin-top:6px;color:#4a3a31!important;font-weight:650;font-variant-numeric:tabular-nums}
+.coin .tm{font-size:12px;line-height:1.4;margin-top:3px;color:#5a483e;font-weight:550;font-variant-numeric:tabular-nums}
+.ctas{align-items:stretch}
+.btn{min-height:54px;padding:17px 30px;font-size:16.5px}
+.ctas .btn:first-child{min-height:58px;padding:19px 34px}
+@media(max-width:640px){.coin{gap:12px;padding:16px 2px}.coin img{width:42px;height:42px}.coin .mc{font-size:17px}.ctas .btn{flex:1 1 auto;justify-content:center}.stat{padding:14px 6px}}
+</style>
 </head><body><a class="skip" href="#how">Skip to how it works</a>
 <header><div class="wrap hrow"><div class="logo" aria-hidden="true"><i class="fa-solid fa-droplet"></i></div><div class="brand">Blood<span>Pulse</span></div><a class="launch" href="/app">Launch app <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></header>
 <div class="tape" aria-hidden="true"><span>CREATOR SELLING? &nbsp;·&nbsp; BOTS FAKING HYPE? &nbsp;·&nbsp; WHALE MOVING? &nbsp;·&nbsp; ONLY COINS ABOVE $5K &nbsp;·&nbsp; PLAIN WORDS, LIVE PROOF &nbsp;·&nbsp; CREATOR SELLING? &nbsp;·&nbsp; BOTS FAKING HYPE? &nbsp;·&nbsp; WHALE MOVING? &nbsp;·&nbsp; ONLY COINS ABOVE $5K &nbsp;·&nbsp; PLAIN WORDS, LIVE PROOF &nbsp;·&nbsp;</span></div><main class="wrap">
@@ -259,7 +276,9 @@ async function load(){
    const nm=String(c.name||c.symbol||'Coin').replace(/[<>&"]/g,'');
    const tk=String(c.symbol||'').replace(/[<>&"]/g,'');
    const pc=c.pct==null?'':(c.pct>=0?'+':'')+Number(c.pct).toFixed(1)+'% since first seen';
-   return `<div class="coin"><img src="${c.image||''}" alt="" onerror="this.style.visibility='hidden'"><div style="min-width:0"><div class="nm">${nm}</div><div class="tk">$${tk}</div></div><div class="mc">${fmt$(c.mcap)}<div class="pc">${pc}</div></div></div>`;
+   const mins=c.firstSeen?Math.max(0,Math.round((Date.now()-c.firstSeen)/60000)):null;
+   const tm=mins==null?'':(mins<1?'seen just now':'seen '+mins+'m ago');
+   return `<div class="coin"><img src="${c.image||''}" alt="" onerror="this.style.visibility='hidden'"><div style="min-width:0"><div class="nm">${nm}</div><div class="tk">$${tk}</div></div><div class="mc">${fmt$(c.mcap)}<div class="pc">${pc}</div><div class="tm">${tm}</div></div></div>`;
   }).join(''):'<div class="empty">Fetching live tokens… Coins above $5K will appear here in seconds.</div>';
  }catch(e){
   document.getElementById('lag').textContent='reconnecting…';
