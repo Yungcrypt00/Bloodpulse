@@ -83,7 +83,47 @@ body{font-size:16px}.btn,.launch{min-height:48px}.btn:active,.launch:active{tran
 .skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;z-index:99;background:#191210;color:#fffaf0;padding:10px 14px;border-radius:999px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-</head><body><a class="skip" href="#how">Skip to how it works</a>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style id="v3">
+:root{--bg:#050203;--red:#ff1e42;--red2:#ff6b35;--txt:#fff5f2;--mut:#c9a7ad;--line:rgba(255,90,110,.22)}
+*{font-family:'Space Grotesk',system-ui,sans-serif}
+body{background:#050203!important;color:var(--txt)!important;background-image:radial-gradient(700px 420px at 85% -80px,rgba(255,30,66,.42),transparent 60%),radial-gradient(600px 400px at 0% 30%,rgba(255,107,53,.14),transparent 60%),linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px)!important;background-size:auto,auto,44px 44px,44px 44px!important}
+h1,h2,.brand,.mcap,.stat b{font-family:'Unbounded',sans-serif!important}
+.mono,.tick,.tk,.sub2,.live{font-family:'JetBrains Mono',monospace!important}
+@keyframes floaty{0%,100%{transform:translateY(0) rotate(1deg)}50%{transform:translateY(-12px) rotate(-.5deg)}}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes ecg{to{stroke-dashoffset:-600}}
+@keyframes shine{to{background-position:200% center}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<style id="v3l">
+header{background:rgba(5,2,3,.78)!important;border-bottom:1px solid var(--line)!important}header:before{display:none!important}
+.brand{font-size:20px!important;letter-spacing:0}.brand span{background:linear-gradient(90deg,#ff1e42,#ff6b35,#ff1e42);background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 3s linear infinite}
+.logo{border-radius:50%!important;animation:floaty 4s ease-in-out infinite}
+.tape{background:linear-gradient(90deg,#ff1e42,#ff6b35)!important;color:#fff!important;font-family:'Unbounded';font-size:12px;transform:rotate(-1deg) scale(1.02)}
+.hero{padding:76px 0 54px!important}
+.eyebrow{color:#ff8fa3!important;border:1px solid var(--line);display:inline-block;padding:8px 14px;border-radius:999px;background:rgba(255,30,66,.1)}
+h1{font-size:clamp(42px,7.2vw,84px)!important;line-height:1.04!important;letter-spacing:-1px!important;text-transform:uppercase;animation:rise .7s both}
+h1 em{background:linear-gradient(90deg,#ff1e42,#ff6b35,#ffd166,#ff1e42);background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent!important;font-style:normal!important;animation:shine 3.5s linear infinite}
+.lead{color:#e8cdd2!important;font-size:19px!important;animation:rise .7s .1s both}
+.btn{background:linear-gradient(90deg,#ff1e42,#ff6b35)!important;border:0!important;border-radius:999px!important;box-shadow:0 14px 44px rgba(255,30,66,.5)!important;padding:17px 30px!important;transition:.2s}.btn:hover{transform:translateY(-3px) scale(1.02)}
+.btn.ghost{background:rgba(255,255,255,.06)!important;color:#fff!important;border:1px solid var(--line)!important;box-shadow:none!important;backdrop-filter:blur(8px)}
+.preview{background:rgba(22,7,11,.72)!important;border:1px solid var(--line)!important;border-radius:28px!important;box-shadow:0 40px 100px rgba(255,30,66,.28)!important;backdrop-filter:blur(16px);animation:floaty 6s ease-in-out infinite;color:#fff!important}
+.stat{background:rgba(255,255,255,.05)!important;border:1px solid var(--line)!important;border-radius:18px!important}.stat b{font-size:19px}
+.coin{border-top:1px solid rgba(255,255,255,.08)!important;padding:13px 6px!important;border-radius:16px;transition:.2s}.coin:hover{background:rgba(255,30,66,.12);transform:translateX(5px)}
+.coin img{border-radius:50%!important;border:2px solid rgba(255,90,110,.55)}
+section{border-top:1px solid rgba(255,255,255,.07)!important}
+h2{font-size:clamp(28px,4.6vw,46px)!important;text-transform:uppercase;line-height:1.15}
+.sub,.card p,.step p,footer,details p{color:#c9a7ad!important}
+.card,.step,details,table{background:rgba(255,255,255,.045)!important;border:1px solid var(--line)!important;border-radius:24px!important;box-shadow:none!important;color:#fff;transition:.25s}
+.card:hover,.step:hover{transform:translateY(-7px) rotate(-.4deg);border-color:rgba(255,30,66,.65);box-shadow:0 24px 60px rgba(255,30,66,.25)}
+.card .ic{background:linear-gradient(135deg,#ff1e42,#ff6b35)!important;color:#fff!important;border:0!important;border-radius:16px!important;width:54px!important;height:54px!important;font-size:22px!important}
+.num{background:linear-gradient(135deg,#ff1e42,#ff6b35)!important;font-family:'Unbounded'!important}
+th,td{border-bottom:1px solid rgba(255,255,255,.08)!important;color:#fff}
+.final{background:linear-gradient(135deg,rgba(255,30,66,.32),rgba(255,107,53,.14))!important;border:1px solid var(--line)!important;border-radius:32px!important;box-shadow:0 40px 100px rgba(255,30,66,.25)!important}
+footer{border-top:1px solid var(--line)!important}
+.ecg{width:100%;height:54px;margin:18px 0 4px}.ecg polyline{fill:none;stroke:#ff1e42;stroke-width:3;stroke-linejoin:round;stroke-dasharray:600;filter:drop-shadow(0 0 8px #ff1e42);animation:ecg 3.2s linear infinite}
+</style></head><body><a class="skip" href="#how">Skip to how it works</a>
 <header><div class="wrap hrow"><div class="logo" aria-hidden="true"><i class="fa-solid fa-droplet"></i></div><div class="brand">Blood<span>Pulse</span></div><a class="launch" href="/app">Launch app <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></header>
 <div class="tape" aria-hidden="true"><span>CREATOR SELLING? &nbsp;·&nbsp; BOTS FAKING HYPE? &nbsp;·&nbsp; WHALE MOVING? &nbsp;·&nbsp; ONLY COINS ABOVE $5K &nbsp;·&nbsp; PLAIN WORDS, LIVE PROOF &nbsp;·&nbsp; CREATOR SELLING? &nbsp;·&nbsp; BOTS FAKING HYPE? &nbsp;·&nbsp; WHALE MOVING? &nbsp;·&nbsp; ONLY COINS ABOVE $5K &nbsp;·&nbsp; PLAIN WORDS, LIVE PROOF &nbsp;·&nbsp;</span></div><main class="wrap">
 <div class="hero">
@@ -91,7 +131,7 @@ body{font-size:16px}.btn,.launch{min-height:48px}.btn:active,.launch:active{tran
 <div class="eyebrow"><i class="fa-solid fa-satellite-dish" aria-hidden="true"></i>Live memecoin warning system</div>
 <h1>New coins launch every minute. <em>Many are traps.</em></h1>
 <p class="lead">Some creators secretly buy most of their own coin, fake the hype with bots, then dump on buyers and disappear. BloodPulse watches live and warns you in plain language, so you can spot danger early and find real momentum.</p>
-<div class="ctas"><a class="btn" href="/app">Launch app <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a><a class="btn ghost" href="#how"><i class="fa-solid fa-circle-play" aria-hidden="true"></i>How it works</a></div>
+<svg class="ecg" viewBox="0 0 600 54" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,27 90,27 115,27 130,8 148,46 162,27 260,27 285,27 300,4 320,50 335,27 450,27 475,27 490,10 508,44 522,27 600,27"/></svg><div class="ctas"><a class="btn" href="/app">Launch app <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a><a class="btn ghost" href="#how"><i class="fa-solid fa-circle-play" aria-hidden="true"></i>How it works</a></div>
 <p class="note"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>Alerts only. No trading, no custody, no signing. Connect wallet is read-only.</p>
 </div>
 <div class="preview" aria-label="Live preview">
