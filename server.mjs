@@ -82,6 +82,17 @@ async function rpcBatchTx(sigs){
   return out;
 }
 
+async function rpcBatch(calls){
+  const out=new Array(calls.length).fill(null);
+  await Promise.all(Array.from({length:Math.ceil(calls.length/25)},async(_,ci)=>{
+    const batch=calls.slice(ci*25,ci*25+25).map((c,j)=>({jsonrpc:'2.0',id:j,method:c[0],params:c[1]}));
+    try{const r=await fetch(RPC,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(batch),signal:AbortSignal.timeout(20000)});
+      const arr=await r.json(); if(Array.isArray(arr))for(const x of arr)out[ci*25+x.id]=x.result||null;
+    }catch{}
+  }));
+  return out;
+}
+
 const state={slot:null,blockSlot:null,txPerBlock:null,connected:false,alerts:[],seen:new Set(),watch:[],whaleSol:5,
   startedAt:Date.now(),lastPoll:null,pollError:null,creators:new Map(),scanned:0,classified:0,skippedBlocks:0,feedLag:null};
 const clients=new Set();
@@ -90,6 +101,81 @@ function health(){return{slot:state.slot,blockSlot:state.blockSlot,txPerBlock:st
   lastPoll:state.lastPoll,pollError:state.pollError,alerts:state.alerts.length,scanned:state.scanned,
   classified:state.classified,skippedBlocks:state.skippedBlocks,feedLag:state.feedLag,
   uptimeSec:Math.round((Date.now()-state.startedAt)/1000)}}
+
+// Coin aggregation for list view (original BloodPulse layout). Stats derive only from
+// classified Blood-feed trades this session; name/symbol/image/mcap/holders from Blood getAsset.
+const coins=new Map(); const enrichQueue=new Set();
+function coinFor(a){
+  if(!a.mint)return null;
+  let c=coins.get(a.mint);
+  if(!c){c={mint:a.mint,name:a.name||null,symbol:a.symbol||null,image:null,creator:a.creator||null,
+    firstSeen:a.at,lastSeen:a.at,launchAt:a.type==='launch'?a.at:null,buys:0,sells:0,txns:0,
+    volSol:0,buySol:0,sellSol:0,maxSol:0,whales:0,devMoves:0,bundles:0,makers:new Set(),
+    mcap:null,mcapFirst:null,mcapHist:[],holders:null,lastType:a.type,lastSol:a.sol,enrichedAt:0};
+    coins.set(a.mint,c); enrichQueue.add(a.mint);}
+  return c;
+}
+function aggregate(a){
+  const c=coinFor(a); if(!c)return;
+  c.lastSeen=a.at;c.lastType=a.type;if(a.sol!=null)c.lastSol=a.sol;
+  if(a.name&&!c.name)c.name=a.name; if(a.symbol&&!c.symbol)c.symbol=a.symbol;
+  if(a.creator&&!c.creator)c.creator=a.creator;
+  if(a.type==='launch'&&!c.launchAt)c.launchAt=a.at;
+  if(a.signer)c.makers.add(a.signer);
+  if(a.type==='buy'||a.type==='sell'){c.txns++;
+    if(a.type==='buy'){c.buys++;c.buySol+=a.sol||0}else{c.sells++;c.sellSol+=a.sol||0}
+    c.volSol+=a.sol||0; c.maxSol=Math.max(c.maxSol,a.sol||0);}
+  if(a.flags.includes('whale'))c.whales++;
+  if(a.flags.includes('dev-move'))c.devMoves++;
+  if(a.flags.includes('bundle'))c.bundles++;
+  if(coins.size>600){const old=[...coins.values()].sort((x,y)=>x.lastSeen-y.lastSeen).slice(0,200);
+    for(const o of old)coins.delete(o.mint);}
+}
+function coinView(c){
+  const pct=(c.mcap&&c.mcapFirst)?(c.mcap-c.mcapFirst)/c.mcapFirst*100:null;
+  return{mint:c.mint,name:c.name,symbol:c.symbol,image:c.image,creator:c.creator,
+    firstSeen:c.firstSeen,lastSeen:c.lastSeen,launchAt:c.launchAt,buys:c.buys,sells:c.sells,txns:c.txns,
+    volSol:+c.volSol.toFixed(3),netSol:+(c.buySol-c.sellSol).toFixed(3),maxSol:c.maxSol,
+    whales:c.whales,devMoves:c.devMoves,bundles:c.bundles,makers:c.makers.size,
+    mcap:c.mcap,pct:pct==null?null:+pct.toFixed(1),holders:c.holders,
+    mcapHist:c.mcapHist.slice(-40),lastType:c.lastType,lastSol:c.lastSol};
+}
+function coinsSnapshot(){
+  return[...coins.values()].sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,120).map(coinView);
+}
+async function enrichCoins(){
+  const now=Date.now();
+  const fresh=[...enrichQueue].slice(0,50);
+  for(const m of fresh)enrichQueue.delete(m);
+  const refresh=[...coins.values()].filter(c=>now-c.lastSeen<180000&&now-c.enrichedAt>12000)
+    .sort((a,b)=>b.volSol-a.volSol).slice(0,fresh.length<10?25:5).map(c=>c.mint);
+  const mints=[...new Set([...fresh,...refresh])];
+  if(!mints.length)return;
+  const assets=await rpcBatch(mints.map(m=>['getAsset',[m]]));
+  await Promise.all(assets.map(async(asset,i)=>{
+    const c=coins.get(mints[i]); if(!c)return; if(!asset){if(now-c.firstSeen<300000)enrichQueue.add(mints[i]);return}
+    c.enrichedAt=now;
+    const md=asset.content?.metadata||{};
+    if(md.name)c.name=md.name; if(md.symbol)c.symbol=md.symbol;
+    const f=asset.blood_forensics||{};
+    if(f.creator&&!c.creator)c.creator=f.creator;
+    if(f.holders!=null)c.holders=f.holders;
+    if(f.market_cap_usd>0){c.mcap=f.market_cap_usd;
+      if(!c.mcapFirst)c.mcapFirst=f.market_cap_usd;
+      if(c.mcapHist[c.mcapHist.length-1]!==f.market_cap_usd){c.mcapHist.push(f.market_cap_usd);c.mcapHist=c.mcapHist.slice(-40)}}
+    const linkImg=asset.content?.links?.image||asset.content?.files?.[0]?.uri||null;
+    if(linkImg&&!c.image)c.image=linkImg.replace('ipfs://','https://gateway.pinata.cloud/ipfs/').replace('https://ipfs.io/ipfs/','https://gateway.pinata.cloud/ipfs/');
+    else if(!c.image&&asset.content?.json_uri&&!c.imageTried){
+      c.imageTried=true;
+      try{const uri=asset.content.json_uri.replace('ipfs://','https://gateway.pinata.cloud/ipfs/').replace('https://ipfs.io/ipfs/','https://gateway.pinata.cloud/ipfs/');
+        if(/^https:\/\//.test(uri)){const r=await fetch(uri,{headers:{'User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(8000)});
+          const j=await r.json(); const img=j.image||j.image_url||null;
+          if(img)c.image=String(img).replace('ipfs://','https://gateway.pinata.cloud/ipfs/').replace('https://ipfs.io/ipfs/','https://gateway.pinata.cloud/ipfs/');}
+      }catch{}
+    }
+  }));
+  push('coins',coinsSnapshot());
+}
 
 function makeAlert(sig,slot,status,tx,extraFlags=[]){
   const {signer,mint,parsed,via}=classifyTx(tx);
@@ -131,6 +217,7 @@ async function processBlock(v){
       for(const a of cands){const k=a.signer+'|'+a.mint+'|'+a.type;const prev=seenKey.get(k);
         if(prev){prev.bundle=(prev.bundle||1)+1;if((prev.type==='buy'||prev.type==='sell')&&!prev.flags.includes('bundle'))prev.flags.push('bundle')}
         else seenKey.set(k,a)}
+      for(const a of cands)if(a.type==='launch'||a.type==='buy'||a.type==='sell')aggregate(a);
       const deduped=[...seenKey.values()];
       const prio=a=>(a.type==='launch'?100:0)+(a.flags.includes('whale')?50:0)+(a.flags.includes('dev-move')?40:0)+(a.sol||0);
       const keep=deduped.filter(a=>a.type==='launch'||a.flags.some(f=>f==='whale'||f==='dev-move'||f==='watchlist'))
@@ -171,7 +258,8 @@ async function pollWatch(){
       const fresh=sigs.filter(s=>!s.err&&!state.seen.has(s.signature));
       if(!fresh.length)continue;
       const txs=await rpcBatchTx(fresh.map(s=>s.signature));
-      emit(fresh.map((s,i)=>txs[i]?makeAlert(s.signature,s.slot,s.confirmationStatus||'finalized',txs[i],['watchlist']):null).filter(Boolean));
+      const wa=fresh.map((s,i)=>txs[i]?makeAlert(s.signature,s.slot,s.confirmationStatus||'finalized',txs[i],['watchlist']):null).filter(Boolean);
+      for(const a of wa)aggregate(a); emit(wa);
     }catch{}
   }
 }
@@ -179,8 +267,8 @@ async function pollWatch(){
 const server=http.createServer(async(req,res)=>{
   const u=new URL(req.url,'http://x');
   const json=(o,c=200)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
-  if(u.pathname==='/api/state')return json({health:health(),alerts:state.alerts,watch:state.watch,whaleSol:state.whaleSol});
-  if(u.pathname==='/api/events'){res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache',Connection:'keep-alive'});res.write(`event: health\ndata: ${JSON.stringify(health())}\n\n`);clients.add(res);req.on('close',()=>clients.delete(res));return}
+  if(u.pathname==='/api/state')return json({health:health(),alerts:state.alerts,coins:coinsSnapshot(),watch:state.watch,whaleSol:state.whaleSol});
+  if(u.pathname==='/api/events'){res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache',Connection:'keep-alive'});res.write(`event: health\ndata: ${JSON.stringify(health())}\n\n`);res.write(`event: coins\ndata: ${JSON.stringify(coinsSnapshot())}\n\n`);clients.add(res);req.on('close',()=>clients.delete(res));return}
   if(u.pathname==='/api/watch'&&req.method==='POST'){let body='';for await(const c of req)body+=c;const j=JSON.parse(body||'{}');
     if(j.address&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(j.address)&&!state.watch.includes(j.address))state.watch.push(j.address);
     if(j.remove)state.watch=state.watch.filter(a=>a!==j.remove);
@@ -199,5 +287,5 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   server.listen(PORT,()=>console.log('BloodPulse http://localhost:'+PORT));
-  connectWS(); setInterval(pollWatch,8000); setInterval(()=>push('health',health()),5000);
+  connectWS(); setInterval(pollWatch,8000); setInterval(()=>{enrichCoins().catch(()=>{})},3000); setInterval(()=>push('coins',coinsSnapshot()),5000); setInterval(()=>push('health',health()),5000);
 }

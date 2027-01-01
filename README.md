@@ -9,8 +9,8 @@ Built for the first Blood Client Hackathon (Jan 2 to 9, 2027).
 - Live slot feed plus `blockSubscribe` filtered by `mentionsAccountOrProgram` for the pump.fun program: each block's pump signatures arrive at the tip (feed lag 1 to 4 slots in local tests, Jan 1 2027), then resolve in parallel JSON-RPC batches of 50 via Blood `getTransaction` (maxSupportedTransactionVersion 1, so v1 txs are not dropped).
 - Classification parses pump instruction discriminators including `buy_exact_quote_in_v3` and `sell_v3`, direct or embedded in aggregator router data. SOL size is labelled honestly: exact in, max, or min out. Same-wallet same-mint repeats in one block collapse into a bundle flag. Feed keeps launches, whales, dev moves and the largest buys/sells per block instead of raw spam.
 - Watchlist wallets/mints poll `getSignaturesForAddress` every 8s (low volume).
-- Alert cards: type, mint, wallet, SOL size, slot, slot lag vs tip, confirmation status, flags (dev-move, whale at your threshold, watchlist).
-- Click any alert: holder concentration (`/state/holders/<mint>`), funding ancestry (`blood_getFundingAncestry`, bundle/cluster evidence), terminal spoofs (`blood_getTerminalSpoofs`, masked-bot flags), and proof (`blood_getProof`).
+- Coin list (original BloodPulse layout, inspired by familiar trading terminals): image, name, ticker, age, market cap and % since first seen this session, plus session volume, buy/sell txns, makers, holders, net SOL flow and a market-cap sparkline. Tabs: Pulse, Fresh launches, Movers, Whales, Dev watch, Watchlist. Market cap, holders, creator, name and symbol come from Blood `getAsset`; coin images load from the coin's own metadata URI. Session stats derive only from classified Blood-feed trades.
+- Tap any coin: holder concentration (`/state/holders/<mint>`), funding ancestry (`blood_getFundingAncestry`, bundle/cluster evidence), terminal spoofs (`blood_getTerminalSpoofs`, masked-bot flags), and proof (`blood_getProof`).
 - Watchlist and whale threshold, no account, no wallet connect. Alerts only: no trading, no custody, no signing.
 
 ## Why no RPC matters
