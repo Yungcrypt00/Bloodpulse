@@ -114,7 +114,36 @@ input{border-radius:999px;padding:12px 16px}
 :focus-visible{outline:3px solid #ffb02e;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-</head><body>
+
+<style>
+/* UI/UX Pro Max + 21st pass: Swiss editorial, blood/cream/ink */
+:root{--paper:#f7f0e3;--cream:#fffaf0;--ink:#191210;--blood:#d90429;--line2:#e3d5bd;--mut2:#5b4a42}
+body{background:var(--paper);color:var(--ink);font-size:16px;line-height:1.55}
+header{background:rgba(247,240,227,.94);border-bottom:2px solid var(--ink)}
+.tag,.live,.cols,.sub,.sub2,.tick,footer{color:var(--mut2)}
+.logo{background:var(--blood)!important;color:#fff!important;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.tab{min-height:44px;background:var(--cream);color:var(--ink);border:1.5px solid var(--ink)}
+.tab.on{background:var(--ink);color:var(--cream)}
+.row{background:var(--cream);border:1.5px solid var(--ink);border-radius:8px;box-shadow:5px 5px 0 rgba(25,18,16,.12);min-height:76px}
+.row:hover{border-color:var(--blood);transform:translate(-1px,-1px);box-shadow:7px 7px 0 rgba(217,4,41,.18)}
+.img,.ph{border:2px solid var(--ink)}
+.mcap,.pct,.stat b{font-variant-numeric:tabular-nums}
+.card{background:var(--cream);border:1.5px solid var(--ink);box-shadow:5px 5px 0 rgba(25,18,16,.12)}
+button{min-height:44px;background:var(--blood);box-shadow:3px 3px 0 var(--ink);transition:transform .18s,filter .18s}
+button:hover{transform:translateY(-1px)}button:active{transform:translateY(1px);box-shadow:1px 1px 0 var(--ink)}
+button.ghost,#walletBtn{background:var(--cream);color:var(--ink);border:1.5px solid var(--ink)}
+input{min-height:48px;background:#fff;color:var(--ink);border:1.5px solid var(--ink);font-size:16px}
+.badge{border:1px solid var(--ink)}
+.pct{background:var(--paper);color:var(--ink)}
+.alertgrid{background:var(--cream);border:1.5px solid var(--ink)}
+.stat{background:var(--paper);border:1px solid var(--line2)}
+#drawer,.wsheet{background:var(--cream);color:var(--ink);border-top:4px solid var(--blood)}
+:focus-visible{outline:3px solid var(--blood);outline-offset:3px}
+.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;z-index:99;background:var(--ink);color:var(--cream);padding:10px 14px;border-radius:999px}
+@media(max-width:640px){main{padding:12px}.row{padding:12px 10px}.name{font-size:16px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head><body><a class="skip" href="#list">Skip to coins</a>
 <header>
 <div class="hrow"><div class="logo" aria-hidden="true"><i class="fa-solid fa-droplet"></i></div><div><h1>Blood<span>Pulse</span></h1><div class="tag">Live memecoin pulse, read from the block itself</div></div>
 <div class="walletright"><div class="live"><i class="fa-solid fa-circle dot" aria-hidden="true"></i><span id="liveTxt">connecting</span><br><span id="coinCount"></span></div>
@@ -131,7 +160,7 @@ input{border-radius:999px;padding:12px 16px}
 <footer><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>Alerts only: no trading, no custody.</footer>
 </main>
 <div id="drawer"><div class="grab"></div><div id="drawerBody"></div></div>
-<div id="walletModal" onclick="if(event.target===this)closeWallet()"><div class="wsheet"><div class="grab"></div><div id="walletBody"></div></div></div>
+<div id="walletModal" role="dialog" aria-modal="true" aria-label="Connect wallet" tabindex="-1" onclick="if(event.target===this)closeWallet()" onkeydown="if(event.key==='Escape')closeWallet()"><div class="wsheet"><div class="grab"></div><div id="walletBody"></div></div></div>
 <script>
 let coins=[],alerts=[],watch=[],tab='pulse',sel=null;
 const $=id=>document.getElementById(id);
