@@ -90,7 +90,7 @@ function sorted(){
  let list=[...coins];
  const recency=c=>Math.max(0,1-(Date.now()-c.lastSeen)/300000);
  if(tab==='pulse')list.sort((a,b)=>(b.volSol*recency(b)+b.txns*.4+b.whales*8+b.devMoves*6)-(a.volSol*recency(a)+a.txns*.4+a.whales*8+a.devMoves*6));
- if(tab==='fresh')list=list.filter(c=>c.launchAt||Date.now()-c.firstSeen<900000).sort((a,b)=>(b.launchAt||b.firstSeen)-(a.launchAt||a.firstSeen));
+ if(tab==='fresh')list=list.filter(c=>c.launchAt).sort((a,b)=>b.launchAt-a.launchAt);
  if(tab==='movers')list.sort((a,b)=>Math.abs(b.pct??b.netSol)-Math.abs(a.pct??a.netSol));
  if(tab==='whales')list=list.filter(c=>c.whales>0||c.maxSol>=5).sort((a,b)=>b.maxSol-a.maxSol);
  if(tab==='dev')list=list.filter(c=>c.devMoves>0||c.bundles>0).sort((a,b)=>(b.devMoves+b.bundles)-(a.devMoves+a.bundles));

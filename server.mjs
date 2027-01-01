@@ -28,7 +28,9 @@ export function parsePumpData(b,off=0){
   const hit=DISC[disc]; if(!hit) return null;
   const [type,name]=hit; const out={type,ixName:name,disc};
   try{
-    if(type==='launch'){let o=off+8;const readStr=()=>{const len=b.readUInt32LE(o);o+=4;const v=b.subarray(o,o+len).toString('utf8');o+=len;return v};out.name=readStr();out.symbol=readStr();out.uri=readStr();}
+    if(type==='launch'){let o=off+8;const readStr=()=>{const len=b.readUInt32LE(o);if(len>400)throw new Error('str');o+=4;const v=b.subarray(o,o+len).toString('utf8');o+=len;return v};out.name=readStr();out.symbol=readStr();out.uri=readStr();
+      // Embedded-disc false positives produce garbage strings; a real create has a metadata URI.
+      if(!out.name||out.name.length>80||!out.symbol||out.symbol.length>20||!/^(https?:\/\/|ipfs:\/\/)/.test(out.uri))return null;}
     if((type==='buy'||type==='sell')&&b.length>=off+24){
       const a=b.readBigUInt64LE(off+8),c=b.readBigUInt64LE(off+16);
       // buy: tokens + max SOL. buy_exact_*: SOL in + min tokens. sell: tokens + min SOL out.
@@ -105,20 +107,45 @@ function health(){return{slot:state.slot,blockSlot:state.blockSlot,txPerBlock:st
 // Coin aggregation for list view (original BloodPulse layout). Stats derive only from
 // classified Blood-feed trades this session; name/symbol/image/mcap/holders from Blood getAsset.
 const coins=new Map(); const enrichQueue=new Set();
+// Metadata URI from the create instruction is the fastest source of name/ticker/pfp:
+// getAsset indexing lags brand-new mints by seconds to minutes, the URI is in the launch tx itself.
+const GATEWAYS=['https://gateway.pinata.cloud/ipfs/','https://pump.mypinata.cloud/ipfs/','https://ipfs.io/ipfs/','https://dweb.link/ipfs/'];
+function ipfsCid(u){const m=String(u||'').match(/(?:ipfs:\/\/|\/ipfs\/)([A-Za-z0-9]+(?:\/[^\s?#]*)?)/);return m?m[1]:null}
+function imgUrl(u){if(!u)return null;const cid=ipfsCid(u);return cid?GATEWAYS[0]+cid:String(u)}
+async function fetchMeta(c){
+  if(!c.uri||c.metaBusy||(c.image&&c.name&&c.symbol))return;
+  if(c.metaNext&&Date.now()<c.metaNext)return;
+  c.metaBusy=true; c.metaTries=(c.metaTries||0)+1;
+  const cid=ipfsCid(c.uri);
+  const urls=(cid?GATEWAYS.map(g=>g+cid):[c.uri]).filter(u=>/^https:\/\//.test(u));
+  // Race gateways: a fresh CID can take 4s+ on one gateway while another already has it pinned.
+  try{
+    const j=await Promise.any(urls.map(async u=>{
+      const r=await fetch(u,{headers:{'User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(12000)});
+      if(!r.ok)throw new Error(r.status); return r.json();}));
+    if(j.name&&!c.name)c.name=String(j.name).slice(0,80);
+    if(j.symbol&&!c.symbol)c.symbol=String(j.symbol).slice(0,20);
+    const img=j.image||j.image_url||null; if(img)c.image=imgUrl(img);
+  }catch{}
+  c.metaBusy=false;
+  if(!c.image)c.metaNext=Date.now()+Math.min(15000,1500*c.metaTries); // retry, IPFS pinning lags launch
+  else push('coins',coinsSnapshot());
+}
 function coinFor(a){
   if(!a.mint)return null;
   let c=coins.get(a.mint);
-  if(!c){c={mint:a.mint,name:a.name||null,symbol:a.symbol||null,image:null,creator:a.creator||null,
+  if(!c){c={mint:a.mint,name:a.name||null,symbol:a.symbol||null,image:null,uri:a.uri||null,creator:a.creator||null,
     firstSeen:a.at,lastSeen:a.at,launchAt:a.type==='launch'?a.at:null,buys:0,sells:0,txns:0,
     volSol:0,buySol:0,sellSol:0,maxSol:0,whales:0,devMoves:0,bundles:0,makers:new Set(),
     mcap:null,mcapFirst:null,mcapHist:[],holders:null,lastType:a.type,lastSol:a.sol,enrichedAt:0};
-    coins.set(a.mint,c); enrichQueue.add(a.mint);}
+    coins.set(a.mint,c); enrichQueue.add(a.mint); if(c.uri)fetchMeta(c);}
   return c;
 }
 function aggregate(a){
   const c=coinFor(a); if(!c)return;
   c.lastSeen=a.at;c.lastType=a.type;if(a.sol!=null)c.lastSol=a.sol;
   if(a.name&&!c.name)c.name=a.name; if(a.symbol&&!c.symbol)c.symbol=a.symbol;
+  if(a.uri&&!c.uri){c.uri=a.uri;fetchMeta(c)}
   if(a.creator&&!c.creator)c.creator=a.creator;
   if(a.type==='launch'&&!c.launchAt)c.launchAt=a.at;
   if(a.signer)c.makers.add(a.signer);
@@ -145,15 +172,21 @@ function coinsSnapshot(){
 }
 async function enrichCoins(){
   const now=Date.now();
+  // Retry metadata-URI fetches for launches still missing a pfp (pinning can lag a few seconds).
+  for(const c of[...coins.values()].filter(c=>c.uri&&!c.image&&now-c.firstSeen<600000).slice(0,20))fetchMeta(c);
   const fresh=[...enrichQueue].slice(0,50);
   for(const m of fresh)enrichQueue.delete(m);
+  // Prioritise coins still missing name/ticker/pfp, then active coins due a mcap refresh.
+  const missing=[...coins.values()].filter(c=>now-c.firstSeen<600000&&(!c.name||!c.symbol||!c.image||c.mcap==null)&&now-c.enrichedAt>4000)
+    .sort((a,b)=>(b.launchAt||b.firstSeen)-(a.launchAt||a.firstSeen)).slice(0,40).map(c=>c.mint);
   const refresh=[...coins.values()].filter(c=>now-c.lastSeen<180000&&now-c.enrichedAt>12000)
-    .sort((a,b)=>b.volSol-a.volSol).slice(0,fresh.length<10?25:5).map(c=>c.mint);
-  const mints=[...new Set([...fresh,...refresh])];
+    .sort((a,b)=>b.volSol-a.volSol).slice(0,15).map(c=>c.mint);
+  const mints=[...new Set([...fresh,...missing,...refresh])].slice(0,75);
   if(!mints.length)return;
   const assets=await rpcBatch(mints.map(m=>['getAsset',[m]]));
   await Promise.all(assets.map(async(asset,i)=>{
-    const c=coins.get(mints[i]); if(!c)return; if(!asset){if(now-c.firstSeen<300000)enrichQueue.add(mints[i]);return}
+    const c=coins.get(mints[i]); if(!c)return;
+    if(!asset){c.enrichedAt=now;if(now-c.firstSeen<600000)enrichQueue.add(mints[i]);return}
     c.enrichedAt=now;
     const md=asset.content?.metadata||{};
     if(md.name)c.name=md.name; if(md.symbol)c.symbol=md.symbol;
@@ -164,15 +197,9 @@ async function enrichCoins(){
       if(!c.mcapFirst)c.mcapFirst=f.market_cap_usd;
       if(c.mcapHist[c.mcapHist.length-1]!==f.market_cap_usd){c.mcapHist.push(f.market_cap_usd);c.mcapHist=c.mcapHist.slice(-40)}}
     const linkImg=asset.content?.links?.image||asset.content?.files?.[0]?.uri||null;
-    if(linkImg&&!c.image)c.image=linkImg.replace('ipfs://','https://gateway.pinata.cloud/ipfs/').replace('https://ipfs.io/ipfs/','https://gateway.pinata.cloud/ipfs/');
-    else if(!c.image&&asset.content?.json_uri&&!c.imageTried){
-      c.imageTried=true;
-      try{const uri=asset.content.json_uri.replace('ipfs://','https://gateway.pinata.cloud/ipfs/').replace('https://ipfs.io/ipfs/','https://gateway.pinata.cloud/ipfs/');
-        if(/^https:\/\//.test(uri)){const r=await fetch(uri,{headers:{'User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(8000)});
-          const j=await r.json(); const img=j.image||j.image_url||null;
-          if(img)c.image=String(img).replace('ipfs://','https://gateway.pinata.cloud/ipfs/').replace('https://ipfs.io/ipfs/','https://gateway.pinata.cloud/ipfs/');}
-      }catch{}
-    }
+    if(linkImg&&!c.image)c.image=imgUrl(linkImg);
+    if(!c.image&&asset.content?.json_uri&&!c.uri){c.uri=asset.content.json_uri;fetchMeta(c)}
+    if((!c.name||!c.image)&&now-c.firstSeen<600000)enrichQueue.add(mints[i]);
   }));
   push('coins',coinsSnapshot());
 }
@@ -185,7 +212,7 @@ function makeAlert(sig,slot,status,tx,extraFlags=[]){
   if(creator&&signer===creator&&parsed.type!=='launch')flags.push('dev-move');
   if(parsed.sol>=state.whaleSol&&(parsed.type==='buy'||parsed.type==='sell'))flags.push('whale');
   return{signature:sig,slot,blockTime:tx.blockTime||null,status,type:parsed.type,via,
-    name:parsed.name||null,symbol:parsed.symbol||null,mint,signer,creator:creator||null,
+    name:parsed.name||null,symbol:parsed.symbol||null,uri:parsed.uri||null,mint,signer,creator:creator||null,
     sol:parsed.sol??null,solLabel:parsed.solLabel||null,ixName:parsed.ixName||null,bundle:1,flags,
     latencySlots:state.slot?Math.max(0,state.slot-slot):null,at:Date.now()};
 }
@@ -218,6 +245,7 @@ async function processBlock(v){
         if(prev){prev.bundle=(prev.bundle||1)+1;if((prev.type==='buy'||prev.type==='sell')&&!prev.flags.includes('bundle'))prev.flags.push('bundle')}
         else seenKey.set(k,a)}
       for(const a of cands)if(a.type==='launch'||a.type==='buy'||a.type==='sell')aggregate(a);
+      if(cands.some(a=>a.type==='launch'))push('coins',coinsSnapshot()); // fresh launches surface instantly, name/ticker already parsed
       const deduped=[...seenKey.values()];
       const prio=a=>(a.type==='launch'?100:0)+(a.flags.includes('whale')?50:0)+(a.flags.includes('dev-move')?40:0)+(a.sol||0);
       const keep=deduped.filter(a=>a.type==='launch'||a.flags.some(f=>f==='whale'||f==='dev-move'||f==='watchlist'))
@@ -287,5 +315,5 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   server.listen(PORT,()=>console.log('BloodPulse http://localhost:'+PORT));
-  connectWS(); setInterval(pollWatch,8000); setInterval(()=>{enrichCoins().catch(()=>{})},3000); setInterval(()=>push('coins',coinsSnapshot()),5000); setInterval(()=>push('health',health()),5000);
+  connectWS(); setInterval(pollWatch,8000); setInterval(()=>{enrichCoins().catch(()=>{})},1500); setInterval(()=>push('coins',coinsSnapshot()),5000); setInterval(()=>push('health',health()),5000);
 }
