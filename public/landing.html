@@ -216,10 +216,12 @@ a:active,button:active{transform:translateY(1px)}
 @media(prefers-reduced-motion:reduce){.btn,.launch{transition:none!important}.btn:active,.launch:active{transform:none}.ripple{display:none!important;animation:none!important}}
 </style>
 <style id="global-touch-ripple">
-.touch-ripple{display:block;position:fixed;z-index:9999;width:240px;height:240px;aspect-ratio:1/1;box-sizing:border-box;margin:-120px 0 0 -120px;border-radius:50%!important;clip-path:circle(50% at 50% 50%);pointer-events:none;background:rgba(180,35,24,.30);border:3px solid rgba(180,35,24,.75);box-shadow:0 0 0 12px rgba(180,35,24,.30),inset 0 0 40px rgba(180,35,24,.22)!important;opacity:0;transform:scale(.12);transform-origin:center;animation:touchRipple .7s cubic-bezier(.16,.84,.44,1) forwards;will-change:transform,opacity}
-.touch-ripple::after{content:"";position:absolute;inset:38%;aspect-ratio:1/1;border-radius:50%!important;clip-path:circle(50% at 50% 50%);background:rgba(180,35,24,.42)}
-@keyframes touchRipple{0%{opacity:.95;transform:scale(.12)}55%{opacity:.55}100%{opacity:0;transform:scale(1)}}
-@media(prefers-reduced-motion:reduce){.touch-ripple{display:none!important;animation:none!important}}
+.touch-ripple-ring,.touch-ripple-dot{display:block;position:fixed;z-index:9999;aspect-ratio:1/1;box-sizing:border-box;border-radius:50%!important;clip-path:circle(50% at 50% 50%);pointer-events:none;transform-origin:center;will-change:transform,opacity}
+.touch-ripple-ring{width:340px;height:340px;margin:-170px 0 0 -170px;border:3px solid rgba(180,35,24,.68);background:rgba(180,35,24,.08);opacity:0;transform:scale(.06);animation:touchRing .95s cubic-bezier(.16,.84,.44,1) forwards;animation-delay:var(--delay,0ms)}
+.touch-ripple-dot{width:18px;height:18px;margin:-9px 0 0 -9px;background:rgba(180,35,24,.55);opacity:0;animation:touchDot .55s ease-out forwards}
+@keyframes touchRing{0%{opacity:.95;transform:scale(.06)}65%{opacity:.5}100%{opacity:0;transform:scale(var(--end,1))}}
+@keyframes touchDot{0%{opacity:.9;transform:scale(.5)}100%{opacity:0;transform:scale(1.6)}}
+@media(prefers-reduced-motion:reduce){.touch-ripple-ring,.touch-ripple-dot{display:none!important;animation:none!important}}
 </style>
 </head><body><a class="skip" href="#how">Skip to how it works</a>
 <header><div class="wrap hrow"><div class="logo" aria-hidden="true"><i class="fa-solid fa-droplet"></i></div><div class="brand">Blood<span>Pulse</span></div><a class="launch" href="/app">Launch app <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></header>
@@ -337,12 +339,20 @@ load();setInterval(load,5000);
  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
  document.addEventListener('pointerdown',function(e){
   if(reduce.matches||e.isPrimary===false||(e.pointerType==='mouse'&&e.button!==0))return;
-  var s=document.createElement('span');
-  s.className='touch-ripple';s.setAttribute('aria-hidden','true');
-  s.style.left=e.clientX+'px';s.style.top=e.clientY+'px';
-  document.body.appendChild(s);
-  s.addEventListener('animationend',function(){s.remove()},{once:true});
-  setTimeout(function(){s.remove()},750);
+  var dot=document.createElement('span');
+  dot.className='touch-ripple-dot';dot.setAttribute('aria-hidden','true');
+  dot.style.left=e.clientX+'px';dot.style.top=e.clientY+'px';
+  document.body.appendChild(dot);
+  setTimeout(function(){dot.remove()},600);
+  for(var i=0;i<5;i++){
+   var s=document.createElement('span');
+   s.className='touch-ripple-ring';s.setAttribute('aria-hidden','true');
+   s.style.left=e.clientX+'px';s.style.top=e.clientY+'px';
+   s.style.setProperty('--delay',(i*95)+'ms');
+   s.style.setProperty('--end',(0.42+i*0.17).toFixed(2));
+   document.body.appendChild(s);
+   (function(el){setTimeout(function(){el.remove()},1450)})(s);
+  }
  },{passive:true});
 })();
 </script>
