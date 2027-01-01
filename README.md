@@ -6,8 +6,9 @@ Built for the first Blood Client Hackathon (Jan 2 to 9, 2027).
 
 ## What it does
 
-- Live slot and block feed over Blood WebSocket (`slotSubscribe`, `blockSubscribe`), with feed health always visible. A dead feed looks dead.
-- Polls Blood RPC `getSignaturesForAddress` for the pump.fun program and your watchlist wallets/mints, then parses each transaction's pump instruction data (launch name/symbol, buy/sell SOL size) from Blood `getTransaction`.
+- Live slot feed plus `blockSubscribe` filtered by `mentionsAccountOrProgram` for the pump.fun program: each block's pump signatures arrive at the tip (feed lag 1 to 4 slots in local tests, Jan 1 2027), then resolve in parallel JSON-RPC batches of 50 via Blood `getTransaction` (maxSupportedTransactionVersion 1, so v1 txs are not dropped).
+- Classification parses pump instruction discriminators including `buy_exact_quote_in_v3` and `sell_v3`, direct or embedded in aggregator router data. SOL size is labelled honestly: exact in, max, or min out. Same-wallet same-mint repeats in one block collapse into a bundle flag. Feed keeps launches, whales, dev moves and the largest buys/sells per block instead of raw spam.
+- Watchlist wallets/mints poll `getSignaturesForAddress` every 8s (low volume).
 - Alert cards: type, mint, wallet, SOL size, slot, slot lag vs tip, confirmation status, flags (dev-move, whale at your threshold, watchlist).
 - Click any alert: holder concentration (`/state/holders/<mint>`), funding ancestry (`blood_getFundingAncestry`, bundle/cluster evidence), terminal spoofs (`blood_getTerminalSpoofs`, masked-bot flags), and proof (`blood_getProof`).
 - Watchlist and whale threshold, no account, no wallet connect. Alerts only: no trading, no custody, no signing.
@@ -27,8 +28,9 @@ node server.mjs
 
 ## Honest limits (verified live, Jan 1 2027)
 
-- `logsSubscribe` with mentions returned nothing in spike tests, and confirmed all-logs arrived lagged with empty logs (`logsUnknown`). So the core is the live block/slot WebSocket plus signature polling, and every card shows its slot lag instead of pretending to be instant.
-- `getTransaction` meta balances were empty in spike samples, so trade size is parsed from instruction data, not balance diffs.
+- Spike results Jan 1 2027: `programSubscribe`, `accountSubscribe` and `logsSubscribe` with mentions were silent; all-logs is a sampled subset containing no pump txs; `blockSubscribe` full details are ignored (signatures only) but the mentions filter works and is the core feed. Signature polling lagged the tip by roughly 120 to 720 slots and is now only used for watchlist.
+- Aggregator-routed trades hide inner instructions (`meta` innerInstructions/logs/balances are null or empty), so roughly a quarter of scanned pump txs classify; the rest are filtered out rather than guessed. Trade size is parsed from instruction data, not balance diffs.
+- Processing caps at 160 signatures per block and drops stale blocks under load (skipped count in health), so launch capture is best-effort, not complete.
 - Processed is never shown as confirmed. Unknown is shown as unknown.
 - Blood Client is young and unaudited. BloodPulse only reads data and never custodies funds, so exposure is uptime, not money. No token promotion.
 

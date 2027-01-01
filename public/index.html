@@ -1,33 +1,61 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>BloodPulse - memecoin alerts from the block itself</title>
 <style>
-body{margin:0;background:#0a0507;color:#f5ecee;font-family:system-ui,sans-serif}
-header{padding:16px;border-bottom:1px solid #33131b;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
-h1{margin:0;font-size:24px}h1 span{color:#ff2e4d}.sub{color:#c9a7ae;font-size:13px}
-.pill{background:#1a0b10;border:1px solid #4a1622;border-radius:999px;padding:6px 12px;font-size:13px}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff2e4d;margin-right:6px}
+:root{--bg:#08040a;--card:#140a10;--line:#35141f;--txt:#f7eef0;--mut:#c2a0a8;--red:#ff2e4d;--grn:#2eff7a;--amb:#ffb02e;--blu:#4dc3ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 420px at 50% -120px,#3a0a16 0,var(--bg) 60%);color:var(--txt);font-family:system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:5;backdrop-filter:blur(10px);background:rgba(8,4,10,.82);border-bottom:1px solid var(--line);padding:14px 16px calc(10px + env(safe-area-inset-top))}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:1200px;margin:auto}
+h1{margin:0;font-size:26px;letter-spacing:-.5px}h1 span{color:var(--red)}
+.sub{color:var(--mut);font-size:13px;line-height:1.45}
+.pill{background:#1a0b10;border:1px solid #4a1622;border-radius:999px;padding:7px 12px;font-size:12.5px;white-space:nowrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-right:6px;box-shadow:0 0 8px currentColor}
+.stats{display:flex;gap:8px;overflow-x:auto;max-width:1200px;margin:10px auto 0;padding-bottom:2px;scrollbar-width:none}
+.stat{flex:0 0 auto;background:#120810;border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-width:104px}
+.stat b{display:block;font-size:16px}.stat span{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.6px}
 main{display:grid;grid-template-columns:1fr 360px;gap:16px;padding:16px;max-width:1200px;margin:auto}
-@media(max-width:800px){main{grid-template-columns:1fr}}
-.card{background:#14090d;border:1px solid #33131b;border-radius:14px;padding:14px;margin-bottom:12px}
-.chip{display:inline-block;background:#2a0e16;color:#ff8fa3;border-radius:999px;padding:2px 9px;font-size:12px;margin-right:6px}
-button{background:#ff2e4d;color:#fff;border:0;border-radius:9px;padding:8px 13px;cursor:pointer;font-weight:600}
-button.ghost{background:#241016;color:#f5ecee;border:1px solid #4a1622}
-input{background:#0d0609;color:#fff;border:1px solid #4a1622;border-radius:9px;padding:9px;width:100%;box-sizing:border-box;margin:6px 0}
-.mono{font-family:ui-monospace,monospace;font-size:12px;word-break:break-all;color:#d8b7be}
-.filters button{margin:0 6px 10px 0}.filters button.on{background:#ff2e4d}
-a{color:#ff8fa3}pre{white-space:pre-wrap;font-size:12px;color:#d8b7be}
+@media(max-width:820px){main{grid-template-columns:1fr;padding:12px}aside{order:-1}}
+.card{background:linear-gradient(180deg,#180c12,#10070c);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.alert{cursor:pointer;transition:border-color .15s}.alert:active{border-color:var(--red)}
+.top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chip{display:inline-block;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;background:#2a0e16;color:#ff8fa3}
+.chip.launch{background:#3a2a05;color:var(--amb)}.chip.buy{background:#06301a;color:var(--grn)}
+.chip.sell{background:#3a0a16;color:#ff6b85}.chip.whale{background:#0a2a3a;color:var(--blu)}
+.chip.bundle{background:#3a2a05;color:var(--amb)}.chip.dev-move{background:#2a0a3a;color:#c99aff}.chip.watchlist{background:#12303a;color:#7ae0ff}
+.name{font-weight:700;font-size:16px;word-break:break-all}
+.sol{margin-left:auto;font-weight:800;font-size:17px}.sol small{color:var(--mut);font-weight:600;font-size:11px}
+.mono{font-family:ui-monospace,monospace;font-size:11.5px;word-break:break-all;color:#d8b7be;line-height:1.6;margin-top:6px}
+.meta{display:flex;gap:12px;flex-wrap:wrap;color:var(--mut);font-size:12px;margin-top:8px}
+.meta a{color:#ff8fa3;text-decoration:none;font-weight:600}
+.lag{color:var(--grn);font-weight:700}.lag.old{color:var(--amb)}
+.filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+button{background:var(--red);color:#fff;border:0;border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:700;font-size:14px;min-height:42px}
+button.ghost{background:#1d0e14;color:var(--txt);border:1px solid #4a1622;flex:0 0 auto}
+button.ghost.on{background:var(--red);border-color:var(--red)}
+input{background:#0d0609;color:#fff;border:1px solid #4a1622;border-radius:10px;padding:11px;width:100%;box-sizing:border-box;margin:6px 0;font-size:15px}
+h3{margin:0 0 6px;font-size:16px}pre{white-space:pre-wrap;font-size:11.5px;color:#d8b7be;max-height:320px;overflow:auto}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btnrow button{flex:1}
+.empty{text-align:center;color:var(--mut);padding:28px 14px}
+.pulse{animation:p 1.6s infinite}@keyframes p{50%{opacity:.35}}
 </style></head><body>
-<header><div><h1>Blood<span>Pulse</span></h1><div class="sub">Every launch, dev move and whale trade, alerted from the block itself. No RPC provider. No indexer. Proof attached.</div></div>
-<div class="pill"><span class="dot" id="dot"></span><span id="health">connecting to Blood node...</span></div></header>
+<header><div class="hrow"><div><h1>Blood<span>Pulse</span></h1>
+<div class="sub">Launches, dev moves and whale trades, alerted from the block itself. No RPC provider. No indexer. Proof attached.</div></div>
+<div class="pill"><span class="dot pulse" id="dot"></span><span id="health">connecting...</span></div></div>
+<div class="stats">
+<div class="stat"><b id="stSlot">-</b><span>slot</span></div>
+<div class="stat"><b id="stLag">-</b><span>feed lag</span></div>
+<div class="stat"><b id="stScanned">0</b><span>tx scanned</span></div>
+<div class="stat"><b id="stClass">0</b><span>classified</span></div>
+<div class="stat"><b id="stAlerts">0</b><span>alerts</span></div>
+</div></header>
 <main>
-<section><div class="filters" id="filters"></div><div id="feed"><div class="card">Waiting for live alerts from Blood Client node...</div></div></section>
+<section><div class="filters" id="filters"></div><div id="feed"><div class="card empty">Waiting for live alerts from Blood Client node...</div></div></section>
 <aside>
 <div class="card"><h3>Watchlist</h3><div class="sub">Add a wallet or mint. Alerts fire when it trades.</div>
-<input id="watchInput" placeholder="Wallet or mint address"><button id="watchBtn">Watch</button>
+<input id="watchInput" placeholder="Wallet or mint address" autocomplete="off"><button id="watchBtn" style="width:100%">Watch</button>
 <div id="watchList" class="mono"></div>
 <label class="sub">Whale threshold (SOL)<input id="whale" type="number" value="5" min="0.1" step="0.5"></label></div>
-<div class="card"><h3>Selected coin</h3><div id="coin" class="sub">Click an alert to inspect holders, funding ancestry, terminal spoofs and proof. All from Blood node.</div><pre id="detail"></pre></div>
-<div class="card"><h3>Honest status</h3><div class="sub">Slot and block feed are live over Blood WebSocket. Signature polling can lag the tip; every card shows its slot lag. Processed is never shown as confirmed. No trading, no custody, alerts only.</div></div>
+<div class="card"><h3>Selected coin</h3><div id="coin" class="sub">Tap an alert to inspect holders, funding ancestry, terminal spoofs and proof. All from Blood node.</div><pre id="detail"></pre></div>
+<div class="card"><h3>Honest status</h3><div class="sub">Pump signatures stream from Blood block feed at the tip, then resolve in batch. Aggregator-routed trades hide inner instructions, so some stay unclassified and are filtered out instead of guessed. Processed is never shown as confirmed. No trading, no custody, alerts only.</div></div>
 </aside></main>
 <script>
 let alerts=[],filter='all';
@@ -36,23 +64,27 @@ const short=s=>s?s.slice(0,6)+'...'+s.slice(-4):'unknown';
 const filters=['all','launch','buy','sell','dev-move','whale','watchlist'];
 $('filters').innerHTML=filters.map(f=>`<button class="ghost ${f==='all'?'on':''}" data-f="${f}">${f}</button>`).join('');
 $('filters').onclick=e=>{if(e.target.dataset.f){filter=e.target.dataset.f;document.querySelectorAll('#filters button').forEach(b=>b.classList.toggle('on',b.dataset.f===filter));render()}};
+const ago=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));return s<60?s+'s ago':Math.round(s/60)+'m ago'};
 function render(){
  const list=alerts.filter(a=>filter==='all'||a.type===filter||a.flags.includes(filter));
- $('feed').innerHTML=list.length?list.map((a,i)=>`<div class="card" onclick="selectAlert(${alerts.indexOf(a)})">
- <span class="chip">${a.type}</span>${a.flags.map(f=>`<span class="chip">${f}</span>`).join('')}
- <b>${a.name?escapeHtml(a.name)+' ('+escapeHtml(a.symbol||'')+')':short(a.mint)}</b>
- ${a.sol!=null?` <span>${a.sol.toFixed(3)} SOL</span>`:''}
- <div class="mono">mint ${a.mint||'unknown'}<br>wallet ${a.signer}<br>slot ${a.slot} · lag ${a.latencySlots??'?'} slots · ${a.status}</div>
- <a href="https://solscan.io/tx/${a.signature}" target="_blank" rel="noopener">tx</a></div>`).join('')
- :'<div class="card">No alerts in this filter yet. Feed is live, waiting.</div>';
+ $('feed').innerHTML=list.length?list.map(a=>`<div class="card alert" onclick="selectAlert(${alerts.indexOf(a)})">
+ <div class="top"><span class="chip ${a.type}">${a.type}</span>${a.flags.map(f=>`<span class="chip ${f}">${f}${f==='bundle'&&a.bundle>1?' x'+a.bundle:''}</span>`).join('')}
+ <span class="name">${a.name?escapeHtml(a.name)+' ('+escapeHtml(a.symbol||'')+')':short(a.mint)}</span>
+ ${a.sol!=null?`<span class="sol">${a.sol.toFixed(3)} <small>SOL ${a.solLabel||''}</small></span>`:''}</div>
+ <div class="mono">mint ${a.mint||'unknown'}<br>wallet ${a.signer}</div>
+ <div class="meta"><span>slot ${a.slot}</span><span class="lag ${(a.latencySlots??0)>30?'old':''}">lag ${a.latencySlots??'?'} slots</span>
+ <span>${a.status}${a.via?' · '+a.via:''}</span><span>${ago(a.at)}</span>
+ <a href="https://solscan.io/tx/${a.signature}" target="_blank" rel="noopener" onclick="event.stopPropagation()">tx</a></div></div>`).join('')
+ :'<div class="card empty">No alerts in this filter yet. Feed is live, waiting.</div>';
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function rpc(method,params){const r=await fetch('/api/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,params})});return r.json()}
 window.selectAlert=async i=>{const a=alerts[i];if(!a)return;
  $('coin').innerHTML=`<b>${escapeHtml(a.name||short(a.mint))}</b><div class="mono">${a.mint||''}</div>
- <button class="ghost" onclick="detail('holders')">Holders</button> <button class="ghost" onclick="detail('ancestry')">Funding ancestry</button>
- <button class="ghost" onclick="detail('spoofs')">Terminal spoofs</button> <button onclick="detail('proof')">Verify proof</button>`;
- window._sel=a;$('detail').textContent='';};
+ <div class="btnrow"><button class="ghost" onclick="detail('holders')">Holders</button><button class="ghost" onclick="detail('ancestry')">Ancestry</button></div>
+ <div class="btnrow"><button class="ghost" onclick="detail('spoofs')">Spoofs</button><button onclick="detail('proof')">Verify proof</button></div>`;
+ window._sel=a;$('detail').textContent='';
+ if(innerWidth<820)$('coin').scrollIntoView({behavior:'smooth',block:'center'});};
 window.detail=async kind=>{const a=window._sel;$('detail').textContent='loading from Blood node...';let out;
  if(kind==='holders')out=await (await fetch('/api/holders/'+a.mint)).json();
  if(kind==='ancestry')out=await rpc('blood_getFundingAncestry',[a.signer]);
@@ -61,11 +93,13 @@ window.detail=async kind=>{const a=window._sel;$('detail').textContent='loading 
  $('detail').textContent=JSON.stringify(out,null,2).slice(0,4000);};
 async function load(){const s=await (await fetch('/api/state')).json();alerts=s.alerts;render();health(s.health);
  $('watchList').innerHTML=s.watch.map(w=>short(w)).join('<br>');}
-function health(h){$('dot').style.background=h.connected?'#2eff7a':'#ff2e4d';
- $('health').textContent=`slot ${h.slot??'?'} · block ${h.blockSlot??'?'} · ${h.txPerBlock??'?'} tx/block · ${h.alerts} alerts${h.pollError?' · poll error':''}`;}
+function health(h){$('dot').style.background=h.connected?'#2eff7a':'#ff2e4d';$('dot').style.color=h.connected?'#2eff7a':'#ff2e4d';
+ $('health').textContent=h.connected?'live':'reconnecting';
+ $('stSlot').textContent=h.slot??'-';$('stLag').textContent=h.feedLag==null?'-':h.feedLag+' slots';
+ $('stScanned').textContent=h.scanned??0;$('stClass').textContent=h.classified??0;$('stAlerts').textContent=h.alerts??0;}
 $('watchBtn').onclick=async()=>{await fetch('/api/watch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:$('watchInput').value.trim(),whaleSol:Number($('whale').value)})});$('watchInput').value='';load()};
 const es=new EventSource('/api/events');
-es.addEventListener('alert',e=>{alerts.unshift(JSON.parse(e.data));render()});
+es.addEventListener('alert',e=>{alerts.unshift(JSON.parse(e.data));alerts=alerts.slice(0,200);render()});
 es.addEventListener('health',e=>health(JSON.parse(e.data)));
-load();setInterval(load,15000);
+load();setInterval(load,20000);setInterval(render,30000);
 </script></body></html>

@@ -12,77 +12,168 @@ const dir=path.dirname(fileURLToPath(import.meta.url));
 
 const B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 export function b58decode(s){let n=0n;for(const c of s){const i=B58.indexOf(c);if(i<0)throw new Error('bad b58');n=n*58n+BigInt(i)}let hex=n.toString(16);if(hex.length%2)hex='0'+hex;const bytes=n===0n?[]:[...Buffer.from(hex,'hex')];let pad=0;while(s[pad]==='1')pad++;return Buffer.from([...Array(pad).fill(0),...bytes])}
-const DISC={'181ec828051c0777':'launch','d6904cec5f8b31b4':'launch','66063d1201daebea':'buy','38fc74089edfcd5f':'buy','33e685a4017f83ad':'sell','9beae792ec9ea21e':'migrate'};
-export function parsePumpIx(dataB58){
-  try{const b=b58decode(dataB58);const disc=b.subarray(0,8).toString('hex');const type=DISC[disc]||'activity';
-    const out={type,disc};
-    if(type==='launch'){let o=8;const readStr=()=>{const len=b.readUInt32LE(o);o+=4;const v=b.subarray(o,o+len).toString('utf8');o+=len;return v};out.name=readStr();out.symbol=readStr();out.uri=readStr();}
-    if((type==='buy'||type==='sell')&&b.length>=24){out.tokenAmount=b.readBigUInt64LE(8).toString();out.solLamports=b.readBigUInt64LE(16).toString();out.sol=Number(b.readBigUInt64LE(16))/1e9;}
-    return out;
-  }catch{return{type:'activity',disc:'unknown'}}
+// Anchor discriminators (sha256 "global:<name>" first 8 bytes), verified against live txs Jan 1 2027.
+const DISC={
+ '181ec828051c0777':['launch','create'],'d6904cec5f8b31b4':['launch','create_v2'],
+ '66063d1201daebea':['buy','buy'],'38fc74089edfcd5f':['buy','buy_exact_sol_in'],
+ 'e1f7501ed5b38488':['buy','buy_exact_quote_in_v3'],'07051dc4f5176550':['buy','buy_v3'],
+ '33e685a4017f83ad':['sell','sell'],'e1b4ec23fd98557c':['sell','sell_exact_sol_out'],
+ '1c92de7726c469d5':['sell','sell_v3'],
+ '9beae792ec9ea21e':['migrate','migrate'],
+ 'cf118af204221338':['fee','collect_creator_fee_v2'],'1416567bc61cdb84':['fee','collect_creator_fee'],
+ '253a237ebe35e4c5':['fee','claim_cashback'],
+};
+export function parsePumpData(b,off=0){
+  const disc=b.subarray(off,off+8).toString('hex');
+  const hit=DISC[disc]; if(!hit) return null;
+  const [type,name]=hit; const out={type,ixName:name,disc};
+  try{
+    if(type==='launch'){let o=off+8;const readStr=()=>{const len=b.readUInt32LE(o);o+=4;const v=b.subarray(o,o+len).toString('utf8');o+=len;return v};out.name=readStr();out.symbol=readStr();out.uri=readStr();}
+    if((type==='buy'||type==='sell')&&b.length>=off+24){
+      const a=b.readBigUInt64LE(off+8),c=b.readBigUInt64LE(off+16);
+      // buy: tokens + max SOL. buy_exact_*: SOL in + min tokens. sell: tokens + min SOL out.
+      if(out.ixName.startsWith('buy_exact')){out.sol=Number(a)/1e9;out.solLabel='in';out.tokenAmount=c.toString()}
+      else{out.tokenAmount=a.toString();out.sol=Number(c)/1e9;out.solLabel=type==='buy'?'max':'min out'}
+    }
+  }catch{}
+  if(out.sol>500){delete out.sol;delete out.solLabel} // embedded-disc false positive guard
+  return out;
+}
+export function parsePumpIx(dataB58){try{return parsePumpData(b58decode(dataB58))||{type:'activity',disc:'unknown'}}catch{return{type:'activity',disc:'unknown'}}}
+
+export function classifyTx(tx){
+  const keys=tx.transaction.message.accountKeys.map(k=>typeof k==='string'?k:k.pubkey);
+  const loaded=[...(tx.meta?.loadedAddresses?.writable||[]),...(tx.meta?.loadedAddresses?.readonly||[])];
+  const all=[...keys,...loaded];
+  const signer=keys[0];
+  let mint=all.find(k=>k&&k.endsWith('pump'))||null;
+  let parsed=null,via=null;
+  const ixs=[...tx.transaction.message.instructions,
+    ...(tx.meta?.innerInstructions||[]).flatMap(g=>g.instructions||[])];
+  for(const ix of ixs){
+    let data; try{data=b58decode(ix.data||'')}catch{continue}
+    const direct=all[ix.programIdIndex]===PUMP;
+    // Direct pump ix: discriminator at 0. Aggregator-routed: pump disc embedded in router data.
+    let p=direct?parsePumpData(data,0):null;
+    if(!p){const hex=data.toString('hex');
+      for(const d of Object.keys(DISC)){const at=hex.indexOf(d);if(at>=0&&at%2===0){p=parsePumpData(data,at/2);if(p)break}}}
+    if(p){parsed=p;via=direct?'direct':'routed';
+      const accts=(ix.accounts||[]).map(i=>all[i]);
+      mint=accts.find(k=>k&&k.endsWith('pump'))||mint;
+      if(p.type==='launch'||p.type==='buy'||p.type==='sell')break;
+    }
+  }
+  return{signer,mint,parsed:parsed||{type:'activity'},via};
 }
 
 async function rpc(method,params=[]){
   const r=await fetch(RPC,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(20000)});
   const j=await r.json(); if(j.error)throw new Error(method+' '+JSON.stringify(j.error)); return j.result;
 }
+async function rpcBatchTx(sigs){
+  const out=new Array(sigs.length).fill(null);
+  await Promise.all(Array.from({length:Math.ceil(sigs.length/50)},async(_,ci)=>{
+    const batch=sigs.slice(ci*50,ci*50+50).map((s,j)=>({jsonrpc:'2.0',id:j,method:'getTransaction',
+      params:[s,{encoding:'json',maxSupportedTransactionVersion:1,commitment:'processed'}]}));
+    try{const r=await fetch(RPC,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(batch),signal:AbortSignal.timeout(20000)});
+      const arr=await r.json(); if(Array.isArray(arr))for(const x of arr)out[ci*50+x.id]=x.result||null;
+    }catch{}
+  }));
+  return out;
+}
 
-const state={slot:null,blockSlot:null,txPerBlock:null,connected:false,alerts:[],seen:new Set(),watch:[],whaleSol:5,startedAt:Date.now(),lastPoll:null,pollError:null,creators:new Map()};
+const state={slot:null,blockSlot:null,txPerBlock:null,connected:false,alerts:[],seen:new Set(),watch:[],whaleSol:5,
+  startedAt:Date.now(),lastPoll:null,pollError:null,creators:new Map(),scanned:0,classified:0,skippedBlocks:0,feedLag:null};
 const clients=new Set();
 function push(ev,data){const s=`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`;for(const res of clients)res.write(s)}
-function addAlert(a){if(state.seen.has(a.signature))return;state.seen.add(a.signature);state.alerts.unshift(a);state.alerts=state.alerts.slice(0,200);push('alert',a)}
+function health(){return{slot:state.slot,blockSlot:state.blockSlot,txPerBlock:state.txPerBlock,connected:state.connected,
+  lastPoll:state.lastPoll,pollError:state.pollError,alerts:state.alerts.length,scanned:state.scanned,
+  classified:state.classified,skippedBlocks:state.skippedBlocks,feedLag:state.feedLag,
+  uptimeSec:Math.round((Date.now()-state.startedAt)/1000)}}
+
+function makeAlert(sig,slot,status,tx,extraFlags=[]){
+  const {signer,mint,parsed,via}=classifyTx(tx);
+  if(parsed.type==='launch'&&mint)state.creators.set(mint,signer);
+  const creator=mint?state.creators.get(mint):null;
+  const flags=[...extraFlags];
+  if(creator&&signer===creator&&parsed.type!=='launch')flags.push('dev-move');
+  if(parsed.sol>=state.whaleSol&&(parsed.type==='buy'||parsed.type==='sell'))flags.push('whale');
+  return{signature:sig,slot,blockTime:tx.blockTime||null,status,type:parsed.type,via,
+    name:parsed.name||null,symbol:parsed.symbol||null,mint,signer,creator:creator||null,
+    sol:parsed.sol??null,solLabel:parsed.solLabel||null,ixName:parsed.ixName||null,bundle:1,flags,
+    latencySlots:state.slot?Math.max(0,state.slot-slot):null,at:Date.now()};
+}
+function emit(alerts){
+  const fresh=alerts.filter(a=>!state.seen.has(a.signature));
+  for(const a of fresh){state.seen.add(a.signature);push('alert',a)}
+  if(fresh.length){state.alerts=[...fresh.reverse(),...state.alerts].slice(0,200)}
+  if(state.seen.size>20000)state.seen=new Set([...state.seen].slice(-10000));
+}
+
+// Fresher feed: blockSubscribe mentions pump returns that block's pump signatures at the tip.
+// (programSubscribe/accountSubscribe/logsSubscribe-mentions were silent in Jan 1 2027 spike;
+//  all-logs is a sampled subset with no pump txs. Mentions block + batch getTransaction wins.)
+let processing=false,pendingBlock=null;
+async function processBlock(v){
+  if(processing){if(pendingBlock)state.skippedBlocks++;pendingBlock=v;return}
+  processing=true;
+  try{
+    const sigs=(v.block?.transactions||[]).map(t=>t.transaction.signatures[0]).filter(s=>s&&!state.seen.has(s)).slice(0,160);
+    state.feedLag=state.slot?Math.max(0,state.slot-v.slot):null;
+    if(sigs.length){
+      const txs=await rpcBatchTx(sigs);
+      const cands=[];
+      txs.forEach((tx,i)=>{if(!tx||tx.meta?.err)return;state.scanned++;
+        const a=makeAlert(sigs[i],v.slot,'processed',tx);
+        if(a.type!=='activity')state.classified++;
+        cands.push(a)});
+      const seenKey=new Map();
+      for(const a of cands){const k=a.signer+'|'+a.mint+'|'+a.type;const prev=seenKey.get(k);
+        if(prev){prev.bundle=(prev.bundle||1)+1;if((prev.type==='buy'||prev.type==='sell')&&!prev.flags.includes('bundle'))prev.flags.push('bundle')}
+        else seenKey.set(k,a)}
+      const deduped=[...seenKey.values()];
+      const prio=a=>(a.type==='launch'?100:0)+(a.flags.includes('whale')?50:0)+(a.flags.includes('dev-move')?40:0)+(a.sol||0);
+      const keep=deduped.filter(a=>a.type==='launch'||a.flags.some(f=>f==='whale'||f==='dev-move'||f==='watchlist'))
+        .concat(deduped.filter(a=>(a.type==='buy'||a.type==='sell')&&!a.flags.length)
+          .sort((x,y)=>(y.sol||0)-(x.sol||0)).slice(0,4));
+      emit(keep.sort((x,y)=>prio(y)-prio(x)).slice(0,10));
+    }
+    state.lastPoll=Date.now();state.pollError=null;
+  }catch(e){state.pollError=String(e.message||e).slice(0,200)}
+  processing=false;push('health',health());
+  if(pendingBlock){const v2=pendingBlock;pendingBlock=null;processBlock(v2)}
+}
 
 function connectWS(){
   const ws=new WebSocket(WS);
   ws.onopen=()=>{state.connected=true;push('health',health());
     ws.send(JSON.stringify({jsonrpc:'2.0',id:1,method:'slotSubscribe'}));
-    ws.send(JSON.stringify({jsonrpc:'2.0',id:2,method:'blockSubscribe',params:['all',{commitment:'processed',encoding:'json',transactionDetails:'signatures',showRewards:false}]}));};
+    ws.send(JSON.stringify({jsonrpc:'2.0',id:2,method:'blockSubscribe',
+      params:[{mentionsAccountOrProgram:PUMP},{commitment:'processed',encoding:'json',transactionDetails:'signatures',showRewards:false}]}));};
   ws.onmessage=e=>{try{const m=JSON.parse(e.data);
-    if(m.method==='slotNotification'){state.slot=m.params.result.slot;push('health',health())}
-    if(m.method==='blockNotification'){const v=m.params.result.value;state.blockSlot=v.slot;state.txPerBlock=v.block?.transactions?.length??null;push('health',health())}
+    if(m.method==='slotNotification'){state.slot=m.params.result.slot}
+    if(m.method==='blockNotification'){const v=m.params.result.value;
+      state.blockSlot=v.slot;state.txPerBlock=v.block?.transactions?.length??null;processBlock(v)}
   }catch{}};
   ws.onclose=()=>{state.connected=false;push('health',health());setTimeout(connectWS,3000)};
   ws.onerror=()=>{try{ws.close()}catch{}};
 }
-function health(){return{slot:state.slot,blockSlot:state.blockSlot,txPerBlock:state.txPerBlock,connected:state.connected,lastPoll:state.lastPoll,pollError:state.pollError,alerts:state.alerts.length,uptimeSec:Math.round((Date.now()-state.startedAt)/1000)}}
 
-async function poll(){
-  try{
-    const targets=[PUMP,...state.watch];
-    for(const target of targets){
+// Watchlist wallets/mints still poll signatures (low volume, fine at 8s).
+async function pollWatch(){
+  for(const target of state.watch){
+    try{
       let sigs;
-      try{sigs=await rpc('getSignaturesForAddress',[target,{limit:15}])}
+      try{sigs=await rpc('getSignaturesForAddress',[target,{limit:10}])}
       catch(e){const m=String(e.message).match(/\{.*\}/s);const data=m?JSON.parse(m[0]).data:null;
-        sigs=(data?.unverifiedSignatures||[]).slice(0,15).map(s=>({...s,err:null,confirmationStatus:'unverified',blockTime:null}));
-        if(!sigs.length)throw e;}
-      for(const s of sigs.reverse()){
-        if(s.err||state.seen.has(s.signature))continue;
-        const tx=await rpc('getTransaction',[s.signature,{encoding:'json',maxSupportedTransactionVersion:0}]).catch(()=>null);
-        if(!tx){state.seen.add(s.signature);continue}
-        const keys=tx.transaction.message.accountKeys.map(k=>typeof k==='string'?k:k.pubkey);
-        const signer=keys[0];
-        let parsed={type:'activity'};let mint=keys.find(k=>k.endsWith('pump'))||null;
-        const allIx=[...tx.transaction.message.instructions,
-          ...(tx.meta?.innerInstructions||[]).flatMap(g=>g.instructions||[])];
-        for(const ix of allIx){
-          const p=parsePumpIx(ix.data);
-          if(p.type!=='activity'){parsed=p;
-            const accts=(ix.accounts||[]).map(i=>keys[i]); mint=accts.find(k=>k&&k.endsWith('pump'))||mint; break;}
-        }
-        if(parsed.type==='launch'&&mint)state.creators.set(mint,signer);
-        const creator=mint?state.creators.get(mint):null;
-        const flags=[];
-        if(creator&&signer===creator&&parsed.type!=='launch')flags.push('dev-move');
-        if(parsed.sol>=state.whaleSol)flags.push('whale');
-        if(target!==PUMP)flags.push('watchlist');
-        addAlert({signature:s.signature,slot:s.slot,blockTime:s.blockTime,status:s.confirmationStatus||'finalized',
-          type:parsed.type,name:parsed.name||null,symbol:parsed.symbol||null,mint,signer,creator:creator||null,
-          sol:parsed.sol??null,flags,latencySlots:state.slot?state.slot-s.slot:null,at:Date.now()});
-      }
-    }
-    state.lastPoll=Date.now();state.pollError=null;
-  }catch(e){state.pollError=String(e.message||e).slice(0,200)}
-  push('health',health());
+        sigs=(data?.unverifiedSignatures||[]).slice(0,10).map(s=>({...s,err:null,confirmationStatus:'unverified'}));
+        if(!sigs.length)continue}
+      const fresh=sigs.filter(s=>!s.err&&!state.seen.has(s.signature));
+      if(!fresh.length)continue;
+      const txs=await rpcBatchTx(fresh.map(s=>s.signature));
+      emit(fresh.map((s,i)=>txs[i]?makeAlert(s.signature,s.slot,s.confirmationStatus||'finalized',txs[i],['watchlist']):null).filter(Boolean));
+    }catch{}
+  }
 }
 
 const server=http.createServer(async(req,res)=>{
@@ -94,7 +185,7 @@ const server=http.createServer(async(req,res)=>{
     if(j.address&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(j.address)&&!state.watch.includes(j.address))state.watch.push(j.address);
     if(j.remove)state.watch=state.watch.filter(a=>a!==j.remove);
     if(j.whaleSol>0)state.whaleSol=Number(j.whaleSol);
-    poll();return json({watch:state.watch,whaleSol:state.whaleSol})}
+    pollWatch();return json({watch:state.watch,whaleSol:state.whaleSol})}
   if(u.pathname.startsWith('/api/holders/')){const mint=u.pathname.split('/')[3];
     try{const r=await fetch(`https://node.bloodclient.app/state/holders/${mint}`,{signal:AbortSignal.timeout(20000)});return json(await r.json(),r.status)}catch(e){return json({error:String(e)},502)}}
   if(u.pathname==='/api/rpc'&&req.method==='POST'){let body='';for await(const c of req)body+=c;const j=JSON.parse(body||'{}');
@@ -108,5 +199,5 @@ const server=http.createServer(async(req,res)=>{
 });
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   server.listen(PORT,()=>console.log('BloodPulse http://localhost:'+PORT));
-  connectWS(); poll(); setInterval(poll,8000);
+  connectWS(); setInterval(pollWatch,8000); setInterval(()=>push('health',health()),5000);
 }
