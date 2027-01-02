@@ -419,6 +419,18 @@ footer i{color:#d63d00!important}
 .skip{background:#0b0b0c!important;color:#f2f6f8!important}
 a{color:#d63d00}
 </style>
+<style id="ca">
+/* Contract address: visible + one-tap copy on every card and in the drawer */
+.carow{display:flex;align-items:center;gap:8px;margin-top:8px;min-width:0;flex-wrap:wrap}
+.calab{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;letter-spacing:.08em;color:#d63d00;background:#ffe3d6;padding:3px 7px}
+.caaddr{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;color:#0b0b0c;overflow-wrap:anywhere}
+button.copyca{min-height:44px;padding:8px 14px;font-size:13px;font-weight:700;background:#0b0b0c!important;color:#f2f6f8!important}
+button.copyca:hover{background:#ff4d00!important;color:#fff!important}
+.cabox{border:1px solid #0b0b0c;background:#f2f6f8;padding:12px 14px;margin-top:14px}
+.cabox .calab{margin-right:8px}
+.cabox .cafull{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;color:#0b0b0c;word-break:break-all;line-height:1.6;margin-top:8px}
+.cabox button.copyca{width:100%;margin-top:10px}
+</style>
 </head><body><a class="skip" href="#list">Skip to coins</a>
 <header>
 <div class="hrow"><div class="logo" aria-hidden="true"><i class="fa-solid fa-droplet"></i></div><div><h1>Blood<span>Pulse</span></h1><div class="tag">Live memecoin pulse, read from the block itself</div></div>
@@ -428,7 +440,7 @@ a{color:#d63d00}
 </header>
 <main>
 <div class="cols"><span>Coin · <span class="tip" tabindex="0" title="Session flow: buys minus sells since we started watching this coin">session flow</span> · $5K+ <span class="tip" tabindex="0" title="Mcap (market cap): the total value of all coins in circulation">mcap</span> only</span><span>Market cap · since first seen</span></div>
-<div id="jargon">New here? <b>Mcap</b> is the coin's total value. <b>Makers</b> are the distinct wallets trading it. <b>Session flow</b> is buys minus sells since we started watching. Only coins above $5K mcap are shown.</div>
+<div id="jargon">New here? <b>Mcap</b> is the coin's total value. <b>Makers</b> are the distinct wallets trading it. <b>Session flow</b> is buys minus sells since we started watching. Only coins above $5K mcap are shown. Each card shows the coin's <b>CA</b> (contract address) with a Copy CA button.</div>
 <div id="list"><div class="empty"><b>Fetching live tokens…</b>Listening to the Blood Client live block feed. Coins above $5K market cap will appear here in a few seconds.</div></div>
 <div class="card" id="watchCard"><h3><i class="fa-solid fa-eye" aria-hidden="true"></i>Watchlist</h3><div class="sub" id="watchSub">Add a wallet or mint. Its trades surface here and in alerts. Connect your wallet and this list is saved for that wallet on this device.</div>
 <input id="watchInput" placeholder="Wallet or mint address" autocomplete="off"><button id="watchBtn" style="width:100%"><i class="fa-solid fa-plus" aria-hidden="true"></i>Watch</button>
@@ -606,6 +618,23 @@ window.copyAddress=async btn=>{
  try{await navigator.clipboard.writeText(wallet.address);btn.innerHTML='<i class="fa-solid fa-check" aria-hidden="true"></i>Copied'}
  catch{btn.textContent='Copy failed'}
 };
+// Copy a coin's contract address (mint). stopPropagation so tapping copy on a
+// card does not also open the drawer.
+window.copyCA=async (ev,btn)=>{
+ ev?.stopPropagation();ev?.preventDefault();
+ const ca=btn.dataset.ca;if(!ca)return;
+ const orig=btn.innerHTML;
+ try{await navigator.clipboard.writeText(ca)}
+ catch{
+  const ta=document.createElement('textarea');ta.value=ca;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy')}catch{btn.textContent='Copy failed';ta.remove();return}
+  ta.remove();
+ }
+ btn.innerHTML='<i class="fa-solid fa-check" aria-hidden="true"></i>Copied CA';
+ setTimeout(()=>{btn.innerHTML=orig},1600);
+};
+const shortCA=m=>m&&m.length>14?m.slice(0,6)+'…'+m.slice(-6):(m||'');
 const fmtUsd=v=>v==null?'—':v>=1e6?'$'+(v/1e6).toFixed(2)+'M':v>=1e5?'$'+(v/1e3).toFixed(1)+'K':'$'+Math.round(v).toLocaleString('en-US');
 const age=c=>{const t=c.launchAt||c.firstSeen;const s=Math.max(0,Math.round((Date.now()-t)/1000));
  const v=s<60?s+'s':s<3600?Math.round(s/60)+'m':Math.round(s/3600)+'h';return (c.launchAt?'':'~')+v};
@@ -650,7 +679,8 @@ function rowFor(c){
  if(r)return r;
  const el=document.createElement('div');el.className='row';
  el.innerHTML=`<img class="img" alt="" referrerpolicy="no-referrer" decoding="async">
- <div class="mid"><div class="name"><span class="nm"></span><span class="bd"></span></div><div class="sub2"></div></div>
+ <div class="mid"><div class="name"><span class="nm"></span><span class="bd"></span></div><div class="sub2"></div>
+ <div class="carow"><span class="calab">CA</span><span class="caaddr" title="${esc(c.mint)}">${esc(shortCA(c.mint))}</span><button type="button" class="copyca" data-ca="${esc(c.mint)}" onclick="copyCA(event,this)" aria-label="Copy contract address"><i class="fa-solid fa-copy" aria-hidden="true"></i>Copy CA</button></div></div>
  <div class="right"></div>`;
  el.onclick=()=>openCoin(c.mint);
  r={el,img:el.querySelector('img'),nm:el.querySelector('.nm'),bd:el.querySelector('.bd'),
@@ -746,6 +776,9 @@ window.openCoin=mint=>{sel=coins.find(c=>c.mint===mint);if(!sel)return;const c=s
  <div class="stat"><b>${c.buys}/${c.sells}</b><span>buys/sells</span></div>
  <div class="stat"><b>${c.makers}</b><span>makers</span></div>
  <div class="stat"><b>${c.holders??'—'}</b><span>holders</span></div></div>
+ <div class="cabox"><span class="calab">CA</span><b>Contract address</b>
+ <div class="cafull">${esc(c.mint)}</div>
+ <button type="button" class="copyca" data-ca="${esc(c.mint)}" onclick="copyCA(event,this)"><i class="fa-solid fa-copy" aria-hidden="true"></i>Copy CA</button></div>
  <div class="btnrow"><button class="ghost dbtn" data-k="holders" onclick="detail('holders',this)"><i class="fa-solid fa-users" aria-hidden="true"></i>Holders</button><button class="ghost dbtn" data-k="ancestry" onclick="detail('ancestry',this)"><i class="fa-solid fa-sitemap" aria-hidden="true"></i>Ancestry</button></div>
  <div class="btnrow"><button class="ghost dbtn" data-k="spoofs" onclick="detail('spoofs',this)"><i class="fa-solid fa-robot" aria-hidden="true"></i>Bot flags</button><button class="dbtn" data-k="proof" onclick="detail('proof',this)"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>Verify proof</button></div>
  <div class="btnrow"><button class="ghost" id="watchMintBtn" onclick="watchMint(this)">${watch.includes(c.mint)?'<i class="fa-solid fa-check" aria-hidden="true"></i>Watching':'<i class="fa-solid fa-eye" aria-hidden="true"></i>Watch this mint'}</button></div>
