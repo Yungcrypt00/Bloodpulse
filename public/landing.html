@@ -249,9 +249,18 @@ footer{border-top-color:#0b0b0c!important;color:#3d444b!important}
 footer a{color:#d63d00!important}
 .skip{background:#0b0b0c!important;color:#f2f6f8!important}
 </style>
+<style id="ticker-marquee">
+/* Ticker tape: seamless loop, all words cycle through */
+.tape{overflow:hidden!important;white-space:nowrap!important}
+.tape-track{display:flex!important;width:max-content;animation:tapeLoop 26s linear infinite;will-change:transform}
+.tape-track span{display:inline-block;flex:0 0 auto;animation:none!important}
+.tape:hover .tape-track{animation-play-state:paused}
+@keyframes tapeLoop{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.tape-track{animation:none!important}}
+</style>
 </head><body><a class="skip" href="#how">Skip to how it works</a>
 <header><div class="wrap hrow"><div class="logo" aria-hidden="true"><i class="fa-solid fa-droplet"></i></div><div class="brand">Blood<span>Pulse</span></div><a class="launch" href="/app">Launch app <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></header>
-<div class="tape" aria-hidden="true"><span>CREATOR SELLING? &nbsp;·&nbsp; BOTS FAKING HYPE? &nbsp;·&nbsp; WHALE MOVING? &nbsp;·&nbsp; ONLY COINS ABOVE $5K &nbsp;·&nbsp; PLAIN WORDS, LIVE PROOF &nbsp;·&nbsp; CREATOR SELLING? &nbsp;·&nbsp; BOTS FAKING HYPE? &nbsp;·&nbsp; WHALE MOVING? &nbsp;·&nbsp; ONLY COINS ABOVE $5K &nbsp;·&nbsp; PLAIN WORDS, LIVE PROOF &nbsp;·&nbsp;</span></div><main class="wrap">
+<div class="tape" aria-hidden="true"><div class="tape-track"><span>CREATOR SELLING? &nbsp;·&nbsp; BOTS FAKING HYPE? &nbsp;·&nbsp; WHALE MOVING? &nbsp;·&nbsp; ONLY COINS ABOVE $5K &nbsp;·&nbsp; PLAIN WORDS, LIVE PROOF &nbsp;·&nbsp; </span><span>CREATOR SELLING? &nbsp;·&nbsp; BOTS FAKING HYPE? &nbsp;·&nbsp; WHALE MOVING? &nbsp;·&nbsp; ONLY COINS ABOVE $5K &nbsp;·&nbsp; PLAIN WORDS, LIVE PROOF &nbsp;·&nbsp; </span></div></div><main class="wrap">
 <div class="hero">
 <div>
 <div class="eyebrow"><i class="fa-solid fa-satellite-dish" aria-hidden="true"></i>Live memecoin warning system</div>
