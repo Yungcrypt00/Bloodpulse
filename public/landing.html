@@ -210,21 +210,9 @@ a:active,button:active{transform:translateY(1px)}
 .coin,.preview,.card{box-shadow:0 1px 2px rgba(60,40,20,.08)!important}
 .btn,.launch{box-shadow:0 2px 6px rgba(60,40,20,.12)!important;min-height:44px;position:relative;overflow:hidden;transition:transform .15s ease,opacity .15s ease}
 .btn:active,.launch:active{transform:scale(.98);box-shadow:0 1px 2px rgba(60,40,20,.08)!important}
-.ripple{position:absolute;aspect-ratio:1/1;border-radius:50%!important;clip-path:circle(50% at 50% 50%);background:rgba(244,239,230,.32);pointer-events:none;transform:scale(0);opacity:1;animation:ripple .35s ease-out forwards}
-.btn.ghost .ripple,.launch .ripple{background:rgba(180,35,24,.30)}
-@keyframes ripple{to{transform:scale(1);opacity:0}}
-@media(prefers-reduced-motion:reduce){.btn,.launch{transition:none!important}.btn:active,.launch:active{transform:none}.ripple{display:none!important;animation:none!important}}
-</style>
-<style id="global-touch-ripple">
-.touch-ripple-ring,.touch-ripple-dot{display:block;position:fixed;z-index:9999;aspect-ratio:1/1;box-sizing:border-box;border-radius:50%!important;clip-path:circle(50% at 50% 50%);pointer-events:none;transform-origin:center;will-change:transform,opacity}
-.touch-ripple-ring{width:340px;height:340px;margin:-170px 0 0 -170px;border:3px solid rgba(180,35,24,.68);background:rgba(180,35,24,.08);opacity:0;transform:scale(.06);animation:touchRing .95s cubic-bezier(.16,.84,.44,1) forwards;animation-delay:var(--delay,0ms)}
-.touch-ripple-dot{width:18px;height:18px;margin:-9px 0 0 -9px;background:rgba(180,35,24,.55);opacity:0;animation:touchDot .55s ease-out forwards}
-@keyframes touchRing{0%{opacity:.95;transform:scale(.06)}65%{opacity:.5}100%{opacity:0;transform:scale(var(--end,1))}}
-@keyframes touchDot{0%{opacity:.9;transform:scale(.5)}100%{opacity:0;transform:scale(1.6)}}
-@media(prefers-reduced-motion:reduce){.touch-ripple-ring,.touch-ripple-dot{display:none!important;animation:none!important}}
 </style>
 <style id="ice-orange-preview">
-/* Preview palette: ice white, jet black, signal orange. Landing only. */
+/* Palette: ice white, jet black, signal orange. */
 :root{--paper:#f2f6f8;--paper2:#e6edf1;--ink:#0b0b0c;--mut:#3d444b;--red:#e04400;--line:#c9d4db;--card:#ffffff;--cream:#ffffff;--line2:#c9d4db;--signal:#ff4d00}
 body{background:#f2f6f8!important;color:#0b0b0c!important}
 ::selection{background:#ff4d00;color:#fff}
@@ -260,10 +248,6 @@ details{background:#ffffff!important;border-color:#c9d4db!important}
 footer{border-top-color:#0b0b0c!important;color:#3d444b!important}
 footer a{color:#d63d00!important}
 .skip{background:#0b0b0c!important;color:#f2f6f8!important}
-.btn .ripple{background:rgba(255,77,0,.32)!important}
-.btn.ghost .ripple,.launch .ripple{background:rgba(255,77,0,.30)!important}
-.touch-ripple-ring{border-color:rgba(255,77,0,.68)!important;background:rgba(255,77,0,.08)!important}
-.touch-ripple-dot{background:rgba(255,77,0,.55)!important}
 </style>
 </head><body><a class="skip" href="#how">Skip to how it works</a>
 <header><div class="wrap hrow"><div class="logo" aria-hidden="true"><i class="fa-solid fa-droplet"></i></div><div class="brand">Blood<span>Pulse</span></div><a class="launch" href="/app">Launch app <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div></header>
@@ -376,26 +360,4 @@ load();setInterval(load,5000);
 </script>
 
 
-<script id="global-touch-ripple-script">
-(function(){
- var reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
- document.addEventListener('pointerdown',function(e){
-  if(reduce.matches||e.isPrimary===false||(e.pointerType==='mouse'&&e.button!==0))return;
-  var dot=document.createElement('span');
-  dot.className='touch-ripple-dot';dot.setAttribute('aria-hidden','true');
-  dot.style.left=e.clientX+'px';dot.style.top=e.clientY+'px';
-  document.body.appendChild(dot);
-  setTimeout(function(){dot.remove()},600);
-  for(var i=0;i<5;i++){
-   var s=document.createElement('span');
-   s.className='touch-ripple-ring';s.setAttribute('aria-hidden','true');
-   s.style.left=e.clientX+'px';s.style.top=e.clientY+'px';
-   s.style.setProperty('--delay',(i*95)+'ms');
-   s.style.setProperty('--end',(0.42+i*0.17).toFixed(2));
-   document.body.appendChild(s);
-   (function(el){setTimeout(function(){el.remove()},1450)})(s);
-  }
- },{passive:true});
-})();
-</script>
 </body></html>

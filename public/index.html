@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23e0113a'/%3E%3Cpath d='M32 8c7 11 15 19.6 15 28a15 15 0 1 1-30 0c0-8.4 8-17 15-28z' fill='%23ffffff'/%3E%3C/svg%3E">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ff4d00'/%3E%3Cpath d='M32 8c7 11 15 19.6 15 28a15 15 0 1 1-30 0c0-8.4 8-17 15-28z' fill='%23ffffff'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
 <title>BloodPulse - live memecoin pulse from the block</title>
@@ -338,14 +338,11 @@ input::placeholder{color:#6f6156;opacity:1}
 </style>
 
 <style id="refine">
-/* Refine: warm shadow, press, ripple, stat alignment */
+/* Refine: shadow, press, stat alignment */
 .row,.card{box-shadow:0 1px 2px rgba(60,40,20,.08)!important}
 button,.tab{box-shadow:0 2px 6px rgba(60,40,20,.12)!important;min-height:44px;position:relative;overflow:hidden;transition:transform .15s ease,opacity .15s ease}
 .row{transition:transform .15s ease,opacity .15s ease}
 button:active,.tab:active,.row:active{transform:scale(.98);box-shadow:0 1px 2px rgba(60,40,20,.08)!important}
-.ripple{position:absolute;aspect-ratio:1/1;border-radius:50%!important;clip-path:circle(50% at 50% 50%);background:rgba(180,35,24,.30);pointer-events:none;transform:scale(0);opacity:1;animation:ripple .35s ease-out forwards}
-button .ripple,.tab.on .ripple{background:rgba(244,239,230,.32)}
-@keyframes ripple{to{transform:scale(1);opacity:0}}
 .statgrid{grid-template-columns:minmax(0,.9fr) minmax(0,1.35fr) minmax(0,.9fr);align-items:start}
 .statgrid .cell{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
 .statgrid .lab{min-height:16px;white-space:normal;overflow:visible;text-overflow:clip}
@@ -358,15 +355,69 @@ button .ripple,.tab.on .ripple{background:rgba(244,239,230,.32)}
 .pct:not(.up):not(.dn){background:#ece3d3!important;color:#3f3129!important}
 .spark{width:120px;height:36px}
 @media(max-width:640px){.spark{width:96px;height:32px}.statgrid{grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr) minmax(0,.85fr)}}
-@media(prefers-reduced-motion:reduce){button,.tab,.row{transition:none!important}button:active,.tab:active,.row:active{transform:none}.ripple{display:none!important;animation:none!important}}
 </style>
-<style id="global-touch-ripple">
-.touch-ripple-ring,.touch-ripple-dot{display:block;position:fixed;z-index:9999;aspect-ratio:1/1;box-sizing:border-box;border-radius:50%!important;clip-path:circle(50% at 50% 50%);pointer-events:none;transform-origin:center;will-change:transform,opacity}
-.touch-ripple-ring{width:340px;height:340px;margin:-170px 0 0 -170px;border:3px solid rgba(180,35,24,.68);background:rgba(180,35,24,.08);opacity:0;transform:scale(.06);animation:touchRing .95s cubic-bezier(.16,.84,.44,1) forwards;animation-delay:var(--delay,0ms)}
-.touch-ripple-dot{width:18px;height:18px;margin:-9px 0 0 -9px;background:rgba(180,35,24,.55);opacity:0;animation:touchDot .55s ease-out forwards}
-@keyframes touchRing{0%{opacity:.95;transform:scale(.06)}65%{opacity:.5}100%{opacity:0;transform:scale(var(--end,1))}}
-@keyframes touchDot{0%{opacity:.9;transform:scale(.5)}100%{opacity:0;transform:scale(1.6)}}
-@media(prefers-reduced-motion:reduce){.touch-ripple-ring,.touch-ripple-dot{display:none!important;animation:none!important}}
+<style id="ice-orange">
+/* Palette: ice white, jet black, signal orange. */
+:root{--bg:#f2f6f8;--panel:#ffffff;--paper:#f2f6f8;--paper2:#e6edf1;--cream:#ffffff;--card:#ffffff;--ink:#0b0b0c;--txt:#0b0b0c;--mut:#3d444b;--mut2:#3d444b;--red:#e04400;--blood:#ff4d00;--signal:#ff4d00;--line:#c9d4db;--line2:#c9d4db;--grn:#0f6b2e;--amb:#b34a00}
+body{background:#f2f6f8!important;color:#0b0b0c!important}
+::selection{background:#ff4d00;color:#fff}
+:focus-visible{outline:2px solid #ff4d00!important;outline-offset:3px}
+header{background:rgba(242,246,248,.96)!important;border-bottom:1px solid #0b0b0c!important;color:#0b0b0c!important}
+header:before{background:#ff4d00!important}
+.logo{background:#ff4d00!important;color:#fff!important;border-color:#0b0b0c!important;box-shadow:0 2px 6px rgba(11,11,12,.18)!important}
+h1,h2,h3,.name,.mcap{color:#0b0b0c!important}h1 span{color:#ff4d00!important}
+.tag,.live,.cols,.sub,.sub2,.tick,footer,.stat span,.arow .atime,.wnote,.empty{color:#3d444b!important}
+.dot,#walletBtn .wdot{color:#0f6b2e!important;background:#0f6b2e!important}
+.tab{background:#ffffff!important;color:#0b0b0c!important;border:1px solid #0b0b0c!important;box-shadow:0 2px 6px rgba(11,11,12,.12)!important}
+.tab:hover{border-color:#ff4d00!important;color:#d63d00!important}
+.tab.on{background:#0b0b0c!important;color:#f2f6f8!important;border-color:#0b0b0c!important}
+.row,.card{background:#ffffff!important;color:#0b0b0c!important;border:1px solid #c9d4db!important;box-shadow:0 1px 2px rgba(11,11,12,.08)!important}
+.row:hover{border-color:#ff4d00!important}
+.row:active{background:#eef3f6!important}
+.img,.ph{border-color:#0b0b0c!important;background:#e6edf1!important;color:#d63d00!important}
+.sub2 b{color:#0b0b0c!important}
+button{background:#0b0b0c!important;color:#f2f6f8!important;box-shadow:0 2px 6px rgba(11,11,12,.18)!important}
+button:hover{background:#ff4d00!important;color:#fff!important}
+button.ghost,#walletBtn,#walletBtn.connected{background:#ffffff!important;color:#0b0b0c!important;border:1px solid #0b0b0c!important}
+button.ghost:hover,#walletBtn:hover{background:#0b0b0c!important;color:#f2f6f8!important}
+button.dbtn.on{background:#ff4d00!important;color:#fff!important;border-color:#ff4d00!important}
+input{background:#ffffff!important;color:#0b0b0c!important;border:1px solid #0b0b0c!important}
+input::placeholder{color:#5a646d!important}
+.badge.hot,.chip.launch{background:#ffe3d6!important;color:#a83a00!important}
+.badge.dev{background:#e6edf1!important;color:#0b0b0c!important}
+.badge.whale{background:#dbe7ee!important;color:#123a4d!important}
+.badge.new,.chip.buy{background:#dcefe0!important;color:#0f4d24!important}
+.chip{background:#ffe3d6!important;color:#a83a00!important}
+.chip.sell{background:#ffe3d6!important;color:#a83a00!important}
+.pct{background:#e6edf1!important;color:#0b0b0c!important}
+.pct.up{background:#dcefe0!important;color:#0f4d24!important}
+.pct.dn{background:#ffe3d6!important;color:#a83a00!important}
+.alertgrid{background:#ffffff!important;border-color:#0b0b0c!important}
+.acol+.acol{border-left-color:#c9d4db!important}
+.ahead.buy{background:#dcefe0!important;color:#0f4d24!important}
+.ahead.sell{background:#ffe3d6!important;color:#a83a00!important}
+.arow{border-top-color:#dde6eb!important;color:#0b0b0c!important}
+.buycol .aamt{color:#0f6b2e!important}.sellcol .aamt{color:#c23c00!important}
+.arow a,.launchline a{color:#d63d00!important}
+.arow .aflag{color:#a83a00!important}
+.aempty{border-top-color:#dde6eb!important}
+.launchline{background:#fff4ee!important;border-color:#ff4d00!important;color:#a83a00!important}
+#drawer,.wsheet{background:#ffffff!important;color:#0b0b0c!important;border-top:3px solid #ff4d00!important}
+.grab{background:#c9d4db!important}
+.stat{background:#f2f6f8!important;border-color:#c9d4db!important;color:#0b0b0c!important}
+#detailBox{background:#fbfcfd!important;border-color:#c9d4db!important;color:#0b0b0c!important}
+#detailBox h4 i,.card h3 i{color:#ff4d00!important}
+#detailBox .row2{border-bottom-color:#dde6eb!important}
+.mono,pre{color:#23282d!important}
+.wopt{background:#ffffff!important;border-color:#c9d4db!important;color:#0b0b0c!important}
+.wopt:hover{border-color:#ff4d00!important}
+.wopt .wicon{background:#ffe3d6!important;color:#d63d00!important}
+.wopt .wgo{color:#3d444b!important}
+.werr{color:#c23c00!important}
+.watchrow{border-bottom-color:#dde6eb!important}
+footer i{color:#d63d00!important}
+.skip{background:#0b0b0c!important;color:#f2f6f8!important}
+a{color:#d63d00}
 </style>
 </head><body><a class="skip" href="#list">Skip to coins</a>
 <header>
@@ -822,26 +873,4 @@ es.addEventListener('health',e=>{const h=JSON.parse(e.data);$('liveTxt').textCon
 load();setInterval(load,30000);setInterval(render,30000);setInterval(refreshAlertTable,5000);
 </script>
 
-<script id="global-touch-ripple-script">
-(function(){
- var reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
- document.addEventListener('pointerdown',function(e){
-  if(reduce.matches||e.isPrimary===false||(e.pointerType==='mouse'&&e.button!==0))return;
-  var dot=document.createElement('span');
-  dot.className='touch-ripple-dot';dot.setAttribute('aria-hidden','true');
-  dot.style.left=e.clientX+'px';dot.style.top=e.clientY+'px';
-  document.body.appendChild(dot);
-  setTimeout(function(){dot.remove()},600);
-  for(var i=0;i<5;i++){
-   var s=document.createElement('span');
-   s.className='touch-ripple-ring';s.setAttribute('aria-hidden','true');
-   s.style.left=e.clientX+'px';s.style.top=e.clientY+'px';
-   s.style.setProperty('--delay',(i*95)+'ms');
-   s.style.setProperty('--end',(0.42+i*0.17).toFixed(2));
-   document.body.appendChild(s);
-   (function(el){setTimeout(function(){el.remove()},1450)})(s);
-  }
- },{passive:true});
-})();
-</script>
 </body></html>
